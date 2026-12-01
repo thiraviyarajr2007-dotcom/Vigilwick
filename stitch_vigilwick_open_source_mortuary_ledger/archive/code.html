@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_standard" name="shell-type"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&amp;family=EB+Garamond:ital,wght@0,400..800;1,400..800&amp;family=JetBrains+Mono:wght@300;400;500;600&amp;family=Literata:ital,opsz,wght@0,7..72,200..900;1,7..72,200..900&amp;family=Spectral:ital,wght@0,300;0,400;0,500;0,600;1,400&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>:root{--void:#0A0C0B;--cellar:#121614;--smoke:#1C221E;--tallow:#E9E2D1;--bone:#A6ACA2;--wick:#3A3027;--flame:#F2B25C;--ember:#C8672A;--verdigris:#6E8F80;--scab:#7C2F2C;}@layer base{html,body{margin:0;padding:0;background-color:var(--void);color:var(--tallow);}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { "colors": { "surface-container-highest": "#333534", "surface-container-low": "#1a1c1b", "surface-container-lowest": "#0d0f0e", "tertiary-container": "#c7ebd9", "surface-variant": "#333534", "error-container": "#93000a", "inverse-primary": "#625e51", "outline-variant": "#49473f", "secondary-fixed": "#ffddb6", "surface-container-high": "#282a29", "primary-fixed-dim": "#ccc6b6", "inverse-on-surface": "#2f312f", "primary": "#ffffff", "primary-container": "#e9e2d1", "tertiary": "#ffffff", "on-secondary": "#462a00", "on-secondary-fixed-variant": "#643f00", "secondary-container": "#875600", "surface-dim": "#121413", "on-tertiary-fixed-variant": "#2e4d40", "on-tertiary": "#16362a", "surface-bright": "#383a38", "outline": "#959087", "surface-container": "#1e201f", "error": "#ffb4ab", "on-tertiary-fixed": "#002116", "on-tertiary-container": "#4b6b5d", "on-error": "#690005", "on-secondary-container": "#ffd5a4", "on-primary-fixed": "#1e1c11", "on-primary-fixed-variant": "#4a473a", "on-secondary-fixed": "#2a1800", "inverse-surface": "#e2e3e0", "on-surface": "#e2e3e0", "secondary": "#fbba63", "on-background": "#e2e3e0", "on-primary-container": "#696457", "secondary-fixed-dim": "#fbba63", "on-surface-variant": "#cbc6bb", "background": "#121413", "primary-fixed": "#e9e2d1", "surface": "#121413", "on-primary": "#333025", "tertiary-fixed-dim": "#accebe", "tertiary-fixed": "#c7ebd9", "on-error-container": "#ffdad6", "surface-tint": "#ccc6b6" }, "borderRadius": { "DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px" }, "spacing": { "space-xs": "0.375rem", "gutter": "1.5rem", "margin-mobile": "1.5rem", "margin": "3rem", "space-md": "1.5rem", "space-sm": "0.75rem", "gutter-mobile": "1rem", "space-lg": "3rem", "space-xl": "4.5rem" }, "fontFamily": { "display-lg-mobile": [ "EB Garamond" ], "testimony": [ "Literata" ], "body-lg": [ "Literata" ], "ledger-record": [ "JetBrains Mono" ], "display-md": [ "EB Garamond" ], "display-lg": [ "EB Garamond" ], "verdict-title": [ "EB Garamond" ], "ledger-sub": [ "JetBrains Mono" ], "metric-num": [ "JetBrains Mono" ], "body-md": [ "Literata" ] }, "fontSize": { "display-lg-mobile": [ "32px", { "lineHeight": "40px", "letterSpacing": "0em", "fontWeight": "400" } ], "testimony": [ "16px", { "lineHeight": "26px", "fontWeight": "400" } ], "body-lg": [ "18px", { "lineHeight": "30px", "fontWeight": "400" } ], "ledger-record": [ "13px", { "lineHeight": "20px", "letterSpacing": "0.04em", "fontWeight": "500" } ], "display-md": [ "36px", { "lineHeight": "44px", "fontWeight": "400" } ], "display-lg": [ "48px", { "lineHeight": "56px", "letterSpacing": "-0.01em", "fontWeight": "400" } ], "verdict-title": [ "28px", { "lineHeight": "36px", "letterSpacing": "0.02em", "fontWeight": "500" } ], "ledger-sub": [ "11px", { "lineHeight": "16px", "letterSpacing": "0.06em", "fontWeight": "400" } ], "metric-num": [ "14px", { "lineHeight": "18px", "fontWeight": "600" } ], "body-md": [ "15px", { "lineHeight": "24px", "fontWeight": "400" } ] } } } }</script></head><body class="bg-[#0A0C0B] text-[#E9E2D1] min-h-screen selection:bg-[#3A3027] selection:text-[#E9E2D1]"><header class="fixed top-0 left-0 w-full z-50 bg-[#0A0C0B]/95 backdrop-blur-sm border-b border-[#3A3027]"><div class="h-16 w-full max-w-[1280px] mx-auto px-gutter flex items-center justify-between"><div class="flex items-baseline gap-space-sm"><span class="text-xl tracking-widest font-semibold uppercase text-[#E9E2D1]" style="font-family: 'Cormorant Garamond', serif; letter-spacing: 0.18em;">Vigilwick</span><span class="hidden lg:inline-block font-ledger-sub text-ledger-sub text-[#A6ACA2]/70 tracking-wider">forensic repository readings · ledger no. 408</span></div><nav class="hidden md:flex items-center gap-space-md" data-active-classes="text-[#E9E2D1] border-b border-[#F2B25C]"><a class="font-ledger-sub text-ledger-sub text-[#A6ACA2] hover:text-[#6E8F80] transition-colors py-1" data-path="threshold" href="#">I. Threshold</a><a class="font-ledger-sub text-ledger-sub text-[#A6ACA2] hover:text-[#6E8F80] transition-colors py-1" data-path="the-reading" href="#">II. The Reading</a><a class="font-ledger-sub text-ledger-sub text-[#A6ACA2] hover:text-[#6E8F80] transition-colors py-1" data-path="the-testimony" href="#">III. The Testimony</a><a class="font-ledger-sub text-ledger-sub text-[#A6ACA2] hover:text-[#6E8F80] transition-colors py-1" data-path="the-vigil" href="#">IV. The Vigil</a><a class="font-ledger-sub text-ledger-sub text-[#A6ACA2] hover:text-[#6E8F80] transition-colors py-1" data-path="certificate" href="#">V. Certificate</a><a aria-current="page" class="font-ledger-sub transition-colors py-1 text-[#E9E2D1] border-b border-[#F2B25C]" data-path="archive" href="#">VI. Archive</a></nav><div class="flex items-center gap-space-sm"><div class="flex items-center gap-space-xs font-ledger-sub text-ledger-sub text-[#A6ACA2] border border-[#3A3027] px-2 py-1 bg-[#121614]"><span class="w-1.5 h-1.5 rounded-full bg-[#F2B25C] shadow-[0_0_8px_#F2B25C]"></span><span class="text-[#E9E2D1]">REC:</span><span>github/hub · BURIED</span></div><div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center"><span class="material-symbols-outlined text-on-primary text-[18px]">person</span></div></div></div></header><main class="w-full max-w-[1280px] mx-auto pt-16 min-h-[calc(100vh-64px)] flex flex-col justify-between"><div class="flex flex-col w-full">
+<!-- Subtle Ledger Coordinate Watermark -->
+<div class="w-full flex justify-between items-center py-space-xs font-ledger-sub text-ledger-sub text-[#A6ACA2]/60 select-none">
+<span>REGISTER REF: REG-2024-MORT-408</span>
+<span>DISCIPLINA HISTORICA ET VERITAS</span>
+<span>CATALOGUS UNIVERSALIS MMXXIV</span>
+</div>
+<!-- Header Section -->
+<div class="w-full pt-space-md pb-space-lg">
+<div class="flex flex-col lg:flex-row lg:items-end justify-between gap-space-md">
+<div>
+<span class="font-ledger-sub text-ledger-sub text-[#F2B25C] tracking-widest uppercase block mb-space-xs">Folio VI · General Mortuary Ledger</span>
+<h1 class="text-4xl md:text-5xl font-light text-[#E9E2D1] leading-tight" style="font-family: 'Cormorant Garamond', serif; letter-spacing: -0.01em;">
+          The Mortuary Register
+        </h1>
+<p class="font-testimony text-testimony text-[#A6ACA2] mt-space-xs max-w-2xl">
+          Permanent record of all repositories submitted to the vigil. Cataloged under irrevocable forensic observation with cryptographic integrity hashes.
+        </p>
+</div>
+<!-- Quick Ledger Search & Filter Strip -->
+<div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-space-sm bg-[#121614] p-2">
+<div class="relative flex items-center">
+<span class="material-symbols-outlined text-[#A6ACA2]/60 text-[18px] mr-2">search</span>
+<input class="bg-transparent font-ledger-record text-ledger-record text-[#E9E2D1] placeholder-[#A6ACA2]/40 outline-none w-48 sm:w-56" id="ledger-search" placeholder="FILTER REGISTRY..." type="text"/>
+</div>
+<div class="h-4 w-[1px] bg-[#3A3027] hidden sm:block"></div>
+<div class="flex items-center gap-1 font-ledger-sub text-ledger-sub text-[#A6ACA2]">
+<button class="px-2 py-1 bg-[#1C221E] text-[#E9E2D1] transition-colors filter-tag" data-filter="ALL">ALL</button>
+<button class="px-2 py-1 hover:bg-[#1C221E] text-[#A6ACA2] transition-colors filter-tag" data-filter="BURIED">BURIED</button>
+<button class="px-2 py-1 hover:bg-[#1C221E] text-[#A6ACA2] transition-colors filter-tag" data-filter="DEAD">DEAD</button>
+<button class="px-2 py-1 hover:bg-[#1C221E] text-[#A6ACA2] transition-colors filter-tag" data-filter="REVIVED">REVIVED</button>
+</div>
+</div>
+</div>
+<!-- Metrics Quadrangle with 1px hairlines -->
+<div class="grid grid-cols-2 lg:grid-cols-4 bg-[#121614] mt-space-lg">
+<!-- Metric 1 -->
+<div class="p-space-md flex flex-col justify-between">
+<div class="flex items-center justify-between text-[#A6ACA2] font-ledger-sub text-ledger-sub uppercase tracking-wider mb-2">
+<span>Total Readings</span>
+<span class="text-[#E9E2D1]/40">I.01</span>
+</div>
+<div class="flex items-baseline justify-between">
+<span class="font-metric-num text-2xl lg:text-3xl text-[#E9E2D1] tracking-tight">1,429</span>
+<span class="font-ledger-sub text-ledger-sub text-[#6E8F80]">+14 this cycle</span>
+</div>
+</div>
+<!-- Metric 2 -->
+<div class="p-space-md flex flex-col justify-between">
+<div class="flex items-center justify-between text-[#A6ACA2] font-ledger-sub text-ledger-sub uppercase tracking-wider mb-2">
+<span>Buried Repositories</span>
+<span class="text-[#E9E2D1]/40">I.02</span>
+</div>
+<div class="flex items-baseline justify-between">
+<span class="font-metric-num text-2xl lg:text-3xl text-[#E9E2D1] tracking-tight">812</span>
+<span class="font-ledger-sub text-ledger-sub text-[#A6ACA2]">56.8% volume</span>
+</div>
+</div>
+<!-- Metric 3 -->
+<div class="p-space-md flex flex-col justify-between">
+<div class="flex items-center justify-between text-[#A6ACA2] font-ledger-sub text-ledger-sub uppercase tracking-wider mb-2">
+<span>Deceased (Cold)</span>
+<span class="text-[#E9E2D1]/40">I.03</span>
+</div>
+<div class="flex items-baseline justify-between">
+<span class="font-metric-num text-2xl lg:text-3xl text-[#7C2F2C] tracking-tight">493</span>
+<span class="font-ledger-sub text-ledger-sub text-[#7C2F2C]/80">terminal decay</span>
+</div>
+</div>
+<!-- Metric 4 -->
+<div class="p-space-md flex flex-col justify-between">
+<div class="flex items-center justify-between text-[#A6ACA2] font-ledger-sub text-ledger-sub uppercase tracking-wider mb-2">
+<span>Revived &amp; Forked</span>
+<span class="text-[#E9E2D1]/40">I.04</span>
+</div>
+<div class="flex items-baseline justify-between">
+<span class="font-metric-num text-2xl lg:text-3xl text-[#F2B25C] tracking-tight">124</span>
+<span class="font-ledger-sub text-ledger-sub text-[#F2B25C]/80">resurgent pulse</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Primary Archival Ledger Table -->
+<div class="w-full my-space-sm">
+<div class="w-full overflow-x-auto">
+<table class="w-full text-left border-collapse" id="mortuary-table">
+<thead>
+<tr class="bg-[#121614] font-ledger-sub text-ledger-sub text-[#A6ACA2] tracking-wider uppercase select-none">
+<th class="py-3 px-4 w-12 text-center text-[#E9E2D1]/40">#</th>
+<th class="py-3 px-4 min-w-[240px]">Repository Nomenclature</th>
+<th class="py-3 px-4 min-w-[120px]">Verdict State</th>
+<th class="py-3 px-4 min-w-[140px] text-right">Vitality Index</th>
+<th class="py-3 px-4 min-w-[140px]">Date Recorded</th>
+<th class="py-3 px-4 min-w-[120px] hidden md:table-cell">Terminal Commit</th>
+<th class="py-3 px-4 min-w-[100px] text-right">Register Action</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-[#3A3027] font-ledger-record text-ledger-record">
+<!-- Row 1: github/hub -->
+<tr class="hover:bg-[#121614] transition-colors group cursor-pointer" data-state="BURIED" onclick="inspectRecord('github/hub')">
+<td class="py-3.5 px-4 text-center text-[#A6ACA2]/50 font-ledger-sub">001</td>
+<td class="py-3.5 px-4">
+<div class="flex items-baseline gap-space-xs">
+<span class="text-xl font-medium text-[#E9E2D1] group-hover:text-[#F2B25C] transition-colors" style="font-family: 'Cormorant Garamond', serif;">
+                  github/hub
+                </span>
+<span class="font-ledger-sub text-ledger-sub text-[#A6ACA2]/60 hidden sm:inline">v2.14.2 final</span>
+</div>
+</td>
+<td class="py-3.5 px-4">
+<span class="inline-block px-2 py-0.5 font-ledger-sub text-ledger-sub uppercase tracking-wider text-[#A6ACA2] bg-[#1C221E]">
+                BURIED
+              </span>
+</td>
+<td class="py-3.5 px-4 text-right font-metric-num text-ledger-record">
+<span class="text-[#E9E2D1]">06</span><span class="text-[#A6ACA2]/50">/100</span>
+</td>
+<td class="py-3.5 px-4 text-[#A6ACA2] font-ledger-sub">2024-10-14</td>
+<td class="py-3.5 px-4 text-[#A6ACA2]/70 font-ledger-sub hidden md:table-cell">
+<span class="truncate max-w-[160px] inline-block">b892a01 · chore: seal</span>
+</td>
+<td class="py-3.5 px-4 text-right">
+<span class="font-ledger-sub text-ledger-sub text-[#6E8F80] hover:text-[#E9E2D1] transition-colors group-hover:underline">open →</span>
+</td>
+</tr>
+<!-- Row 2: facebook/react -->
+<tr class="hover:bg-[#121614] transition-colors group cursor-pointer" data-state="ALIVE" onclick="inspectRecord('facebook/react')">
+<td class="py-3.5 px-4 text-center text-[#A6ACA2]/50 font-ledger-sub">002</td>
+<td class="py-3.5 px-4">
+<div class="flex items-baseline gap-space-xs">
+<span class="text-xl font-medium text-[#E9E2D1] group-hover:text-[#F2B25C] transition-colors" style="font-family: 'Cormorant Garamond', serif;">
+                  facebook/react
+                </span>
+<span class="font-ledger-sub text-ledger-sub text-[#A6ACA2]/60 hidden sm:inline">mainline</span>
+</div>
+</td>
+<td class="py-3.5 px-4">
+<span class="inline-block px-2 py-0.5 font-ledger-sub text-ledger-sub uppercase tracking-wider text-[#6E8F80] bg-[#1C221E]">
+                ALIVE
+              </span>
+</td>
+<td class="py-3.5 px-4 text-right font-metric-num text-ledger-record">
+<span class="text-[#E9E2D1]">94</span><span class="text-[#A6ACA2]/50">/100</span>
+</td>
+<td class="py-3.5 px-4 text-[#A6ACA2] font-ledger-sub">2024-10-12</td>
+<td class="py-3.5 px-4 text-[#A6ACA2]/70 font-ledger-sub hidden md:table-cell">
+<span class="truncate max-w-[160px] inline-block">7f11cd3 · perf: compiler</span>
+</td>
+<td class="py-3.5 px-4 text-right">
+<span class="font-ledger-sub text-ledger-sub text-[#6E8F80] hover:text-[#E9E2D1] transition-colors group-hover:underline">open →</span>
+</td>
+</tr>
+<!-- Row 3: request/request -->
+<tr class="hover:bg-[#121614] transition-colors group cursor-pointer" data-state="DEAD" onclick="inspectRecord('request/request')">
+<td class="py-3.5 px-4 text-center text-[#A6ACA2]/50 font-ledger-sub">003</td>
+<td class="py-3.5 px-4">
+<div class="flex items-baseline gap-space-xs">
+<span class="text-xl font-medium text-[#E9E2D1] group-hover:text-[#F2B25C] transition-colors" style="font-family: 'Cormorant Garamond', serif;">
+                  request/request
+                </span>
+<span class="font-ledger-sub text-ledger-sub text-[#A6ACA2]/60 hidden sm:inline">deprecated</span>
+</div>
+</td>
+<td class="py-3.5 px-4">
+<span class="inline-block px-2 py-0.5 font-ledger-sub text-ledger-sub uppercase tracking-wider text-[#7C2F2C] bg-[#1C221E]">
+                DEAD
+              </span>
+</td>
+<td class="py-3.5 px-4 text-right font-metric-num text-ledger-record">
+<span class="text-[#7C2F2C]">00</span><span class="text-[#A6ACA2]/50">/100</span>
+</td>
+<td class="py-3.5 px-4 text-[#A6ACA2] font-ledger-sub">2024-10-09</td>
+<td class="py-3.5 px-4 text-[#A6ACA2]/70 font-ledger-sub hidden md:table-cell">
+<span class="truncate max-w-[160px] inline-block">1b99a4e · end: notice</span>
+</td>
+<td class="py-3.5 px-4 text-right">
+<span class="font-ledger-sub text-ledger-sub text-[#6E8F80] hover:text-[#E9E2D1] transition-colors group-hover:underline">open →</span>
+</td>
+</tr>
+<!-- Row 4: sindresorhus/pageres -->
+<tr class="hover:bg-[#121614] transition-colors group cursor-pointer" data-state="DORMANT" onclick="inspectRecord('sindresorhus/pageres')">
+<td class="py-3.5 px-4 text-center text-[#A6ACA2]/50 font-ledger-sub">004</td>
+<td class="py-3.5 px-4">
+<div class="flex items-baseline gap-space-xs">
+<span class="text-xl font-medium text-[#E9E2D1] group-hover:text-[#F2B25C] transition-colors" style="font-family: 'Cormorant Garamond', serif;">
+                  sindresorhus/pageres
+                </span>
+<span class="font-ledger-sub text-ledger-sub text-[#A6ACA2]/60 hidden sm:inline">v7.0.0</span>
+</div>
+</td>
+<td class="py-3.5 px-4">
+<span class="inline-block px-2 py-0.5 font-ledger-sub text-ledger-sub uppercase tracking-wider text-[#A6ACA2] bg-[#1C221E]">
+                DORMANT
+              </span>
+</td>
+<td class="py-3.5 px-4 text-right font-metric-num text-ledger-record">
+<span class="text-[#E9E2D1]">38</span><span class="text-[#A6ACA2]/50">/100</span>
+</td>
+<td class="py-3.5 px-4 text-[#A6ACA2] font-ledger-sub">2024-10-03</td>
+<td class="py-3.5 px-4 text-[#A6ACA2]/70 font-ledger-sub hidden md:table-cell">
+<span class="truncate max-w-[160px] inline-block">883ca0b · doc: readme</span>
+</td>
+<td class="py-3.5 px-4 text-right">
+<span class="font-ledger-sub text-ledger-sub text-[#6E8F80] hover:text-[#E9E2D1] transition-colors group-hover:underline">open →</span>
+</td>
+</tr>
+<!-- Row 5: moment/moment -->
+<tr class="hover:bg-[#121614] transition-colors group cursor-pointer" data-state="FROZEN" onclick="inspectRecord('moment/moment')">
+<td class="py-3.5 px-4 text-center text-[#A6ACA2]/50 font-ledger-sub">005</td>
+<td class="py-3.5 px-4">
+<div class="flex items-baseline gap-space-xs">
+<span class="text-xl font-medium text-[#E9E2D1] group-hover:text-[#F2B25C] transition-colors" style="font-family: 'Cormorant Garamond', serif;">
+                  moment/moment
+                </span>
+<span class="font-ledger-sub text-ledger-sub text-[#A6ACA2]/60 hidden sm:inline">v2.29.4</span>
+</div>
+</td>
+<td class="py-3.5 px-4">
+<span class="inline-block px-2 py-0.5 font-ledger-sub text-ledger-sub uppercase tracking-wider text-[#A6ACA2] bg-[#1C221E]">
+                FROZEN
+              </span>
+</td>
+<td class="py-3.5 px-4 text-right font-metric-num text-ledger-record">
+<span class="text-[#E9E2D1]">22</span><span class="text-[#A6ACA2]/50">/100</span>
+</td>
+<td class="py-3.5 px-4 text-[#A6ACA2] font-ledger-sub">2024-09-28</td>
+<td class="py-3.5 px-4 text-[#A6ACA2]/70 font-ledger-sub hidden md:table-cell">
+<span class="truncate max-w-[160px] inline-block">e55102f · maintenance only</span>
+</td>
+<td class="py-3.5 px-4 text-right">
+<span class="font-ledger-sub text-ledger-sub text-[#6E8F80] hover:text-[#E9E2D1] transition-colors group-hover:underline">open →</span>
+</td>
+</tr>
+<!-- Row 6: chjj/marked -->
+<tr class="hover:bg-[#121614] transition-colors group cursor-pointer" data-state="REVIVED" onclick="inspectRecord('chjj/marked')">
+<td class="py-3.5 px-4 text-center text-[#A6ACA2]/50 font-ledger-sub">006</td>
+<td class="py-3.5 px-4">
+<div class="flex items-baseline gap-space-xs">
+<span class="text-xl font-medium text-[#E9E2D1] group-hover:text-[#F2B25C] transition-colors" style="font-family: 'Cormorant Garamond', serif;">
+                  chjj/marked
+                </span>
+<span class="font-ledger-sub text-ledger-sub text-[#A6ACA2]/60 hidden sm:inline">transferred: markedjs</span>
+</div>
+</td>
+<td class="py-3.5 px-4">
+<span class="inline-block px-2 py-0.5 font-ledger-sub text-ledger-sub uppercase tracking-wider text-[#F2B25C] bg-[#1C221E]">
+                REVIVED
+              </span>
+</td>
+<td class="py-3.5 px-4 text-right font-metric-num text-ledger-record">
+<span class="text-[#F2B25C]">78</span><span class="text-[#A6ACA2]/50">/100</span>
+</td>
+<td class="py-3.5 px-4 text-[#A6ACA2] font-ledger-sub">2024-09-17</td>
+<td class="py-3.5 px-4 text-[#A6ACA2]/70 font-ledger-sub hidden md:table-cell">
+<span class="truncate max-w-[160px] inline-block">4a3901c · governance handover</span>
+</td>
+<td class="py-3.5 px-4 text-right">
+<span class="font-ledger-sub text-ledger-sub text-[#6E8F80] hover:text-[#E9E2D1] transition-colors group-hover:underline">open →</span>
+</td>
+</tr>
+<!-- Row 7: visionmedia/page.js -->
+<tr class="hover:bg-[#121614] transition-colors group cursor-pointer" data-state="DEAD" onclick="inspectRecord('visionmedia/page.js')">
+<td class="py-3.5 px-4 text-center text-[#A6ACA2]/50 font-ledger-sub">007</td>
+<td class="py-3.5 px-4">
+<div class="flex items-baseline gap-space-xs">
+<span class="text-xl font-medium text-[#E9E2D1] group-hover:text-[#F2B25C] transition-colors" style="font-family: 'Cormorant Garamond', serif;">
+                  visionmedia/page.js
+                </span>
+<span class="font-ledger-sub text-ledger-sub text-[#A6ACA2]/60 hidden sm:inline">unmaintained</span>
+</div>
+</td>
+<td class="py-3.5 px-4">
+<span class="inline-block px-2 py-0.5 font-ledger-sub text-ledger-sub uppercase tracking-wider text-[#7C2F2C] bg-[#1C221E]">
+                DEAD
+              </span>
+</td>
+<td class="py-3.5 px-4 text-right font-metric-num text-ledger-record">
+<span class="text-[#7C2F2C]">02</span><span class="text-[#A6ACA2]/50">/100</span>
+</td>
+<td class="py-3.5 px-4 text-[#A6ACA2] font-ledger-sub">2024-09-02</td>
+<td class="py-3.5 px-4 text-[#A6ACA2]/70 font-ledger-sub hidden md:table-cell">
+<span class="truncate max-w-[160px] inline-block">772cd01 · update history</span>
+</td>
+<td class="py-3.5 px-4 text-right">
+<span class="font-ledger-sub text-ledger-sub text-[#6E8F80] hover:text-[#E9E2D1] transition-colors group-hover:underline">open →</span>
+</td>
+</tr>
+<!-- Row 8: unconed/threestrap -->
+<tr class="hover:bg-[#121614] transition-colors group cursor-pointer" data-state="BURIED" onclick="inspectRecord('unconed/threestrap')">
+<td class="py-3.5 px-4 text-center text-[#A6ACA2]/50 font-ledger-sub">008</td>
+<td class="py-3.5 px-4">
+<div class="flex items-baseline gap-space-xs">
+<span class="text-xl font-medium text-[#E9E2D1] group-hover:text-[#F2B25C] transition-colors" style="font-family: 'Cormorant Garamond', serif;">
+                  unconed/threestrap
+                </span>
+<span class="font-ledger-sub text-ledger-sub text-[#A6ACA2]/60 hidden sm:inline">archived</span>
+</div>
+</td>
+<td class="py-3.5 px-4">
+<span class="inline-block px-2 py-0.5 font-ledger-sub text-ledger-sub uppercase tracking-wider text-[#A6ACA2] bg-[#1C221E]">
+                BURIED
+              </span>
+</td>
+<td class="py-3.5 px-4 text-right font-metric-num text-ledger-record">
+<span class="text-[#E9E2D1]">00</span><span class="text-[#A6ACA2]/50">/100</span>
+</td>
+<td class="py-3.5 px-4 text-[#A6ACA2] font-ledger-sub">2024-08-21</td>
+<td class="py-3.5 px-4 text-[#A6ACA2]/70 font-ledger-sub hidden md:table-cell">
+<span class="truncate max-w-[160px] inline-block">322aa18 · read-only switch</span>
+</td>
+<td class="py-3.5 px-4 text-right">
+<span class="font-ledger-sub text-ledger-sub text-[#6E8F80] hover:text-[#E9E2D1] transition-colors group-hover:underline">open →</span>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- Empty Search State Feedback (hidden by default) -->
+<div class="hidden py-space-xl text-center bg-[#121614]" id="no-results-state">
+<p class="italic text-[#A6ACA2] text-lg" style="font-family: 'Spectral', serif;">
+        No readings match this query criteria in Folio 06.
+      </p>
+<span class="font-ledger-sub text-ledger-sub text-[#A6ACA2]/60 mt-1 block">Adjust repository nomenclature or clear filters.</span>
+</div>
+</div>
+<!-- Primary Cause of Death Banner (Singularity Mandate: once per repository folio view) -->
+<div class="w-full bg-[#121614] my-space-lg p-space-md pl-6 relative">
+<div class="absolute left-0 top-0 bottom-0 w-[2px] bg-[#7C2F2C]"></div>
+<div class="flex flex-col md:flex-row md:items-baseline justify-between gap-space-xs">
+<div>
+<span class="font-ledger-sub text-ledger-sub text-[#A6ACA2] tracking-wider uppercase block mb-1">
+          CAUSE OF DISSOLUTION · ARCHIVAL CASE SUMMARY #408
+        </span>
+<p class="font-testimony text-testimony text-[#E9E2D1] max-w-4xl">
+          "Systematic maintainer abandonment following canonical upstream absorption. The original repository ceased responding to triage protocols on 2021-04-12 after pull requests languished for 840 solar days."
+        </p>
+</div>
+<div class="font-ledger-sub text-ledger-sub text-[#A6ACA2]/70 self-end md:self-auto whitespace-nowrap">
+        VERDICT SEAL: SCAB-FINALIS
+      </div>
+</div>
+</div>
+<!-- Archival Inspection Drawer & Empty State Footnote -->
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-space-md my-space-md items-start">
+<!-- Cryptographic Audit Sidebar -->
+<div class="lg:col-span-8 bg-[#121614] p-space-md">
+<div class="flex items-center justify-between pb-2 mb-space-sm">
+<span class="font-ledger-sub text-ledger-sub uppercase text-[#A6ACA2] tracking-wider">
+          Registry Ledger Inspection Drawer
+        </span>
+<span class="font-ledger-sub text-ledger-sub text-[#6E8F80]">STATUS: AUDITED &amp; SYNCHRONIZED</span>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-3 gap-space-sm font-ledger-record text-ledger-record">
+<div class="p-space-xs bg-[#0A0C0B]">
+<span class="font-ledger-sub text-ledger-sub text-[#A6ACA2]/60 block mb-1">HASH VERIFICATION</span>
+<span class="text-[#E9E2D1] text-xs font-mono break-all">e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855</span>
+</div>
+<div class="p-space-xs bg-[#0A0C0B]">
+<span class="font-ledger-sub text-ledger-sub text-[#A6ACA2]/60 block mb-1">CUSTODIAN SIGNATURE</span>
+<span class="text-[#E9E2D1] text-xs font-mono">0x7F2A...3C89 [VIGIL-CURATOR-01]</span>
+<span class="font-ledger-sub text-ledger-sub text-[#6E8F80] block mt-1">TIMESTAMP: 1728938120</span>
+</div>
+<div class="p-space-xs bg-[#0A0C0B]">
+<span class="font-ledger-sub text-ledger-sub text-[#A6ACA2]/60 block mb-1">BATCH COMMITTAL</span>
+<span class="text-[#E9E2D1] text-xs font-mono">24 ARCHIVED REPOSITORIES</span>
+<span class="font-ledger-sub text-ledger-sub text-[#A6ACA2] block mt-1">NO TAMPER DETECTED</span>
+</div>
+</div>
+</div>
+<!-- Empty State Quiet Callout (Archival Footnote requirement) -->
+<div class="lg:col-span-4 bg-[#121614] p-space-md flex flex-col justify-between h-full">
+<div>
+<span class="font-ledger-sub text-ledger-sub uppercase text-[#A6ACA2] tracking-wider block mb-2">
+          UNEXAMINED FOLIOS
+        </span>
+<p class="text-base italic text-[#E9E2D1]/90 leading-relaxed" style="font-family: 'Spectral', serif;">
+          “No readings yet. <br/>The first one is free.”
+        </p>
+</div>
+<div class="mt-space-md pt-space-xs">
+<button class="w-full py-2 bg-[#0A0C0B] hover:bg-[#1C221E] text-[#E9E2D1] font-ledger-sub text-ledger-sub tracking-widest uppercase transition-colors text-center block">
+          Submit Repository to Vigil →
+        </button>
+</div>
+</div>
+</div>
+<!-- Register Coordinates Sub-Footer -->
+<div class="w-full bg-[#121614] py-space-sm px-4 mt-space-md flex flex-col sm:flex-row items-center justify-between gap-space-xs font-ledger-sub text-ledger-sub text-[#A6ACA2]">
+<div class="flex items-center gap-space-xs">
+<span class="w-2 h-2 bg-[#6E8F80] inline-block"></span>
+<span class="text-[#E9E2D1]">Folio 06 // Master Register</span>
+<span class="text-[#A6ACA2]/40">·</span>
+<span>Cryptographic ledger SHA-256 verified</span>
+</div>
+<div class="flex items-center gap-space-md">
+<button class="hover:text-[#6E8F80] text-[#E9E2D1] transition-colors underline flex items-center gap-1" onclick="exportCSV()">
+<span class="material-symbols-outlined text-[14px]">download</span>
+        Export ledger as CSV
+      </button>
+<span class="text-[#A6ACA2]/40">·</span>
+<span>SEALED OCT 2024</span>
+</div>
+</div>
+</div>
+<script>
+  // Simple, deterministic client-side interactions for filtering & searching
+  document.addEventListener('DOMContentLoaded', () => {
+    const searchInput = document.getElementById('ledger-search');
+    const table = document.getElementById('mortuary-table');
+    const rows = table.querySelectorAll('tbody tr');
+    const filterButtons = document.querySelectorAll('.filter-tag');
+    const noResults = document.getElementById('no-results-state');
+
+    let currentFilter = 'ALL';
+    let searchQuery = '';
+
+    function applyFilters() {
+      let visibleCount = 0;
+      rows.forEach(row => {
+        const repoName = row.querySelector('td:nth-child(2)').innerText.toLowerCase();
+        const state = row.getAttribute('data-state') || '';
+        
+        const matchesFilter = (currentFilter === 'ALL') || (state === currentFilter);
+        const matchesSearch = repoName.includes(searchQuery.toLowerCase());
+
+        if (matchesFilter && matchesSearch) {
+          row.style.display = '';
+          visibleCount++;
+        } else {
+          row.style.display = 'none';
+        }
+      });
+
+      if (visibleCount === 0) {
+        noResults.classList.remove('hidden');
+      } else {
+        noResults.classList.add('hidden');
+      }
+    }
+
+    if (searchInput) {
+      searchInput.addEventListener('input', (e) => {
+        searchQuery = e.target.value.trim();
+        applyFilters();
+      });
+    }
+
+    filterButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        filterButtons.forEach(b => {
+          b.classList.remove('bg-[#1C221E]', 'text-[#E9E2D1]');
+          b.classList.add('text-[#A6ACA2]');
+        });
+        btn.classList.add('bg-[#1C221E]', 'text-[#E9E2D1]');
+        btn.classList.remove('text-[#A6ACA2]');
+        currentFilter = btn.getAttribute('data-filter');
+        applyFilters();
+      });
+    });
+  });
+
+  function inspectRecord(repo) {
+    console.log('Navigating to ledger folio inspection for: ' + repo);
+  }
+
+  function exportCSV() {
+    const csvContent = "data:text/csv;charset=utf-8,INDEX,REPOSITORY,VERDICT,VITALITY,DATE_RECORDED,HASH\n" +
+      "001,github/hub,BURIED,06/100,2024-10-14,b892a01\n" +
+      "002,facebook/react,ALIVE,94/100,2024-10-12,7f11cd3\n" +
+      "003,request/request,DEAD,00/100,2024-10-09,1b99a4e\n" +
+      "004,sindresorhus/pageres,DORMANT,38/100,2024-10-03,883ca0b\n" +
+      "005,moment/moment,FROZEN,22/100,2024-09-28,e55102f\n" +
+      "006,chjj/marked,REVIVED,78/100,2024-09-17,4a3901c\n" +
+      "007,visionmedia/page.js,DEAD,02/100,2024-09-02,772cd01\n" +
+      "008,unconed/threestrap,BURIED,00/100,2024-08-21,322aa18\n";
+    const encodedUri = encodeURI(csvContent);
+    const link = document.createElement("a");
+    link.setAttribute("href", encodedUri);
+    link.setAttribute("download", "vigilwick_mortuary_ledger_folio_06.csv");
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  }
+</script><footer class="w-full border-t border-[#3A3027] bg-[#0A0C0B] py-space-sm px-gutter mt-space-lg"><div class="w-full flex flex-col md:flex-row items-center justify-between gap-space-xs font-ledger-sub text-ledger-sub text-[#A6ACA2]"><span>ARCHIVAL REGISTER // VIGILWICK HISTORICAL PRESERVATION</span><span class="text-[#A6ACA2]/60">ENTRIES SEALED UNDER REVERENTIAL OVERSIGHT</span><span class="text-[#E9E2D1]">ANNO DOMINI MMXXIV</span></div></footer></main></body></html>

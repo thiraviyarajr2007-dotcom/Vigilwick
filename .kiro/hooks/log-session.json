@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "log the session",
+      "description": "Append an entry to the Kiro usage log when a session ends, while the context is still true. This file becomes the submission write-up.",
+      "trigger": "Stop",
+      "action": {
+        "type": "agent",
+        "prompt": "Append exactly one entry to docs/kiro-usage.md using the template at the top of that file. Fill it from this session only: the date, what shipped, which Kiro features were used (spec, steering, hooks, MCP, property tests, agents), and one thing the spec or the tests caught before it reached the browser. If nothing shipped this session, write the entry anyway and say what was investigated. Do not edit earlier entries. Do not invent verification you did not run."
+      },
+      "timeout": 120
+    }
+  ]
+}

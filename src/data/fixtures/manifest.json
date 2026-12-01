@@ -1,0 +1,29 @@
+{
+  "capturedAt": "2026-11-23",
+  "repos": [
+    {
+      "slug": "github/hub",
+      "file": "github__hub.json"
+    },
+    {
+      "slug": "facebook/react",
+      "file": "facebook__react.json"
+    },
+    {
+      "slug": "request/request",
+      "file": "request__request.json"
+    },
+    {
+      "slug": "moment/moment",
+      "file": "moment__moment.json"
+    },
+    {
+      "slug": "angular/angular",
+      "file": "angular__angular.json"
+    },
+    {
+      "slug": "gulpjs/gulp",
+      "file": "gulpjs__gulp.json"
+    }
+  ]
+}

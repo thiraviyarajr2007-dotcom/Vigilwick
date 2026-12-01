@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "prove the core on save",
+      "description": "Every save inside src/core runs the property suite. The scoring rules are the submission's technical argument; they should never be able to regress silently.",
+      "trigger": "PostFileSave",
+      "matcher": "src[\\\\/]core[\\\\/].*\\.ts$",
+      "action": {
+        "type": "command",
+        "command": "npx vitest run src/core --reporter=dot"
+      },
+      "timeout": 120
+    }
+  ]
+}

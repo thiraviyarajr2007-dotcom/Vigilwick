@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "lint on save",
+      "description": "Fix lint and formatting on every TypeScript save so the diff never carries style noise.",
+      "trigger": "PostFileSave",
+      "matcher": "\\.ts$",
+      "action": {
+        "type": "command",
+        "command": "npx eslint --fix src"
+      },
+      "timeout": 90
+    }
+  ]
+}
