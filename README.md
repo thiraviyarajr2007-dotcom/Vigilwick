@@ -60,9 +60,12 @@ npm run smoke    # Local-only live connectivity smoke test (never prints keys)
 
 ## Testing & Hackathon Demo Workflow
 
-- **Automated Tests**: `npm test` runs 89 tests across unit, property-based (`fast-check`), 6-case impact evaluation, and 15-case AI failover/security suites.
-- **Browser E2E**: `npm run build` then `npm run test:e2e` runs Playwright across Threshold validation, Reading, Testimony, Vigil pause/resume, Certificate, Revival Kit ZIP download, share-link restoration, and mobile viewport.
-- **Live Smoke Check**: `npm run smoke` tests configured providers with a minimal prompt without printing keys.
+- **Automated Tests**: `npm test` runs **114 tests across 13 suites** (unit, property-based `fast-check`, evidence-semantics, AI failover/E2E, HTTP cancellation, and atomic Redis quota tests).
+- **Browser E2E**: `npm run build` then `npm run test:e2e` runs Playwright across 5 viewports (`1440x900`, `1280x800`, `768x1024`, `390x844`, `360x800`), Threshold validation, guest-after-logout, Reading/outage fallback, Testimony keyboard nav, Vigil pause/resume & real `TouchEvent` long-press, Certificate PDF, Revival Kit ZIP, and share-link restoration.
+- **GitHub OAuth & Redis Sessions**: Authorization Code + S256 PKCE flow (`/api/auth/github`, `/api/auth/github/callback`) with encrypted Upstash Redis sessions (`SESSION_SECRET`, `TOKEN_ENCRYPTION_KEY`) and CSRF-guarded logout/disconnect (`X-Vigilwick-Action: 1`).
+- **Distributed AI Quotas**: Atomic dual-key Redis Lua `EVAL` (`server/ai/quota.mjs`) enforcing `AI_QUOTA_USER_HOURLY=10`, `AI_QUOTA_GUEST_HOURLY=3`, and `AI_QUOTA_GLOBAL_DAILY=200` with fail-closed deterministic fallback when `AI_PAID_ENABLED=false` or Redis is unavailable.
+- **Scope & Limitations**: Public GitHub repositories only; massive repositories (e.g. `torvalds/linux`) use bounded commit pagination (200) and respect GitHub API contributor-list limits (`Partial GitHub sample` disclosure). Historical held exemplars (`mislav/hub`, etc.) are bundled offline for deterministic demonstration alongside live GitHub API readings.
+- **Vercel Deployment**: See [docs/FINAL_DEPLOYMENT_GUIDE.md](docs/FINAL_DEPLOYMENT_GUIDE.md) and [docs/REMAINING_MANUAL_TASKS_FINAL.md](docs/REMAINING_MANUAL_TASKS_FINAL.md).
 
 ## Licence
 

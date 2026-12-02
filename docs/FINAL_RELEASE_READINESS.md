@@ -1,21 +1,31 @@
-# Vigilwick — Final Release Readiness
+# Vigilwick — Final Release Readiness Report
 
-- **Verdict**: **READY FOR AUTHORIZED DEPLOYMENT**
-- **Blocking Bug Fixed**:
-  - `server/index.mjs` (`POST /api/analyze`): Switched from `req.on('close')` (which in modern Node.js fires upon normal request-body completion while `!res.writableEnded`) to `res.on('close', ...)` checking `!res.writableFinished`, with `res.off('close', ...)` cleanup.
-  - `server/ai/router.mjs`: Added `waiters` reference counting on `analysisCache.inflight` so a single disconnected client aborts only its own wait without cancelling a shared in-flight AI request for other clients.
-  - `src/ui/theme.css`: Fixed `360px` horizontal overflow on `#/read/mislav/hub` (`min-width: 0` on `.folio-body > *`, responsive `.verdict` clamp, `flex-wrap: wrap` on `.matches`, `overflow-x: clip` on `.reading-wrap`).
-- **Local & Live-GitHub Verification**:
-  - `npm test`: **11 files, 108/108 tests passed** (includes `server/__tests__/http-analyze.test.ts` real Node HTTP server test, `quota.test.ts` atomic Lua `EVAL` + TTL + global exhaustion + per-attempt accounting, `failover.test.ts`, `auth.test.ts`).
-  - `npm run build`: TypeScript, Rolldown (`server/core-bundle.mjs` 42.17 kB), and Vite (`dist/`) passed.
-  - `npm run test:e2e`: **18 Playwright E2E checks passed** with **0 console/page errors** — including real Certificate PDF output (`202,073 bytes`, `%PDF-`), genuine keyboard `Tab` focus, `850ms` flame `#hold` press-and-keep, `#retry-reading`, 3-file ZIP, live GitHub browser journeys (`vitejs/vite`, `angular/angular.js`, `octocat/Hello-World`, nonexistent 404), and **5-viewport × 6-screen (`30` combinations) zero horizontal overflow**.
-  - `npm audit`: **0 vulnerabilities**; `git diff --check`: **Passed**; secret scan: `NO_SECRETS_FOUND`.
-- **AI Provider Status**:
-  - OpenAI (`gpt-4o-mini`): Live `npm run smoke` failed (`BILLING_ERROR` / `429 credit_balance_exhausted`).
-  - xAI Grok (`grok-3-mini`): Configured locally; live `npm run smoke` returned `AUTH_ERROR` (HTTP `403`, unverified live).
-  - Google Gemini (`gemini-3.5-flash-lite`): **Live `npm run smoke` PASSED** (`schema=2026-12-01.v3`, `recs=3`).
-  - Deterministic fallback: Verified locally and in E2E (`AI_PAID_ENABLED=false`).
-- **External / Unavailable Gates**:
-  - `lighthouse` CLI not installed (`LIGHTHOUSE_NOT_INSTALLED`).
-  - External screen-reader software not run.
-  - Live production OAuth, live Upstash Redis, and Vercel `/api/*` routing pending authorized deployment.
+**Final Verdict:** **READY FOR AUTHORIZED DEPLOYMENT** (with documented limitations and owner-controlled AI/credential actions below).
+
+## Release Summary
+
+- **Application:** Vigilwick (Kiroween 2026 — Resurrection)
+- **Production URL:** https://vigilwick.vercel.app/
+- **Repository:** https://github.com/thiraviyarajr2007-dotcom/Vigilwick (`main`)
+- **Latest Approved Production Commit:** `260698fb80ed4c9f780684f3f5d25274b328de11`
+- **Production AI Mode:** `AI_PAID_ENABLED=false` (deterministic heuristic mode active by default)
+
+## Verification Summary (Current Workspace)
+
+| Area | Status | Scope & Evidence |
+| --- | --- | --- |
+| Build & TypeScript | Passed | `npm run build` (`tsc --noEmit`, `rolldown`, `vite build`) — 0 errors |
+| Automated Unit & Integration Suite | Passed | `npm test` — 13 files, 116/116 tests passed |
+| Atomic Redis Quota (Live Upstash) | Passed | `server/__tests__/redis-live-integration.mjs` — Lua `EVAL`, concurrent admission, actor/global exhaustion, TTLs, cleanup |
+| AI Router & HTTP `/api/analyze` E2E | Passed | `server/ai/__tests__/failover.test.ts`, `server/__tests__/http-analyze.test.ts` (promise-latch deterministic), `server/__tests__/ai-e2e.test.ts` |
+| Evidence Accuracy | Passed | `src/core/__tests__/evidence-semantics.test.ts` (6 tests), `reading.test.ts` — `collectionStatus`-aware `assessCoverage`, `vitalityBreakdown`, `planFor`, `reading.ts` |
+| Deterministic Playwright E2E | Passed | `npm run test:e2e` (`e2e/verify.mjs`) — 20/20 checks passed, 5 viewports, keyboard/focus, synthetic `TouchEvent`, guest-after-logout, PDF/ZIP, 0 console errors |
+| Bounded Live GitHub Smoke | Passed | `npm run test:e2e:live` (`e2e/live-smoke.mjs`) — `/api/health`, `octocat/Hello-World` 200, `torvalds/linux` 200 (`truncated`/`failed` disclosed), nonexistent 404 |
+| Security Audit | Passed | `npm audit --audit-level=moderate` — 0 vulnerabilities; `git diff --check` clean |
+| Performance Optimization | Passed | `index.html` Google Fonts switched to non-render-blocking `preload` (`LOCAL_AFTER`: FCP `196ms`, LCP `396ms`, CLS `0.0049`) |
+
+## Known Limitations & Owner Actions
+
+- **Paid AI Providers:** `OPENAI_API_KEY`, `XAI_API_KEY`, and `GEMINI_API_KEY` remain unconfigured (`configured: false`) on Vercel Production with `AI_PAID_ENABLED=false` until rotated replacement keys and billing/credit approval are applied by the owner.
+- **Credential Rotation:** Previously shared OAuth, Redis, session, encryption, and AI credentials should be rotated in Vercel Production (`REMAINING_MANUAL_TASKS_FINAL.md`) when ready.
+- **Public-Only Scope:** Vigilwick analyzes public GitHub repositories only; massive repositories such as `torvalds/linux` trigger bounded pagination (`commits` truncated at 200) and GitHub's contributor-list 403 limit (`contributors` failed), which are surfaced as `Partial GitHub sample`.

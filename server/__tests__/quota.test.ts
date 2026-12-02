@@ -39,16 +39,28 @@ describe('Distributed Upstash Redis AI quota', () => {
     expect(res.reason).toBe('quota-unavailable');
   });
 
-  it('enforces concurrent per-guest, per-user, and global limits atomically', async () => {
+  it('enforces concurrent per-guest, per-user, and global limits atomically without leaking global quota on actor rejection', async () => {
     const counters = new Map<string, number>();
     const ttls = new Map<string, number>();
     const fetchImpl = async (_url: string, init?: RequestInit) => {
-      const [cmd, _script, _numKeys, key, ttl] = JSON.parse(String(init?.body || '[]'));
+      const [cmd, _script, _numKeys, actorKey, globalKey, actorTtl, actorLimit, globalTtl, globalLimit] =
+        JSON.parse(String(init?.body || '[]'));
       if (cmd === 'EVAL') {
-        const next = (counters.get(key) ?? 0) + 1;
-        counters.set(key, next);
-        if (next === 1) ttls.set(key, Number(ttl));
-        return Response.json({ result: next });
+        const actor = counters.get(actorKey) ?? 0;
+        const global = counters.get(globalKey) ?? 0;
+        if (actor >= Number(actorLimit)) {
+          return Response.json({ result: [0, 'actor-quota-exceeded', actor, global] });
+        }
+        if (global >= Number(globalLimit)) {
+          return Response.json({ result: [0, 'global-quota-exceeded', actor, global] });
+        }
+        const newActor = actor + 1;
+        const newGlobal = global + 1;
+        counters.set(actorKey, newActor);
+        counters.set(globalKey, newGlobal);
+        if (newActor === 1) ttls.set(actorKey, Number(actorTtl));
+        if (newGlobal === 1) ttls.set(globalKey, Number(globalTtl));
+        return Response.json({ result: [1, 'ok', newActor, newGlobal] });
       }
       return Response.json({ result: 1 });
     };
@@ -68,10 +80,21 @@ describe('Distributed Upstash Redis AI quota', () => {
     expect([g1.allowed, g2.allowed, g3.allowed].filter(Boolean)).toHaveLength(2);
     expect(g3.reason).toBe('actor-quota-exceeded');
 
-    // Global quota is 3, already at 3 from the 3 calls above -> 4th call from a different user hits global-quota-exceeded
+    // BUG-001 verification: rejected g3 MUST NOT have incremented global counter (must still be 2, not 3!)
+    const globalKey = Array.from(counters.keys()).find((k) => k.startsWith('vw:q:global:'));
+    expect(counters.get(globalKey!)).toBe(2);
+
+    // Different user can still use the 3rd global slot
     const u1 = await checkDistributedAiQuota({ env, fetchImpl, userId: '42', clientIp: '9.9.9.9' });
-    expect(u1.allowed).toBe(false);
-    expect(u1.reason).toBe('global-quota-exceeded');
+    expect(u1.allowed).toBe(true);
+    expect(counters.get(globalKey!)).toBe(3);
+
+    // 4th total call hits global-quota-exceeded without incrementing user 43's actor counter
+    const u2 = await checkDistributedAiQuota({ env, fetchImpl, userId: '43', clientIp: '9.9.9.9' });
+    expect(u2.allowed).toBe(false);
+    expect(u2.reason).toBe('global-quota-exceeded');
+    const user43Key = Array.from(counters.keys()).find((k) => k.includes('vw:q:user:43'));
+    expect(user43Key).toBeUndefined();
 
     // Verify TTLs (3600s for hourly actor, 86400s for daily global)
     const ttlValues = Array.from(ttls.values());
@@ -106,7 +129,7 @@ describe('Server /api/analyze & /api/github security contracts', () => {
     process.env.AI_PAID_ENABLED = 'false';
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (url: string) => {
+      vi.fn(async (url: string, init?: RequestInit) => {
         if (url.endsWith('/repos/octocat/Hello-World')) {
           return Response.json({
             owner: { login: 'octocat' },
@@ -240,8 +263,12 @@ describe('Server /api/analyze & /api/github security contracts', () => {
 
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (url: string) => {
-        if (url.includes('redis.example')) return Response.json({ result: 1 });
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (url.includes('redis.example')) {
+          const body = JSON.parse(String(init?.body || '[]'));
+          if (body[0] === 'EVAL') return Response.json({ result: [1, 'ok', 1, 1] });
+          return Response.json({ result: 1 });
+        }
         if (url.includes('api.openai.com')) {
           openAiCalls += 1;
           return new Response(
@@ -289,9 +316,9 @@ describe('Server /api/analyze & /api/github security contracts', () => {
     expect(body.intelligence.provenance.provider).toBe('gemini');
     expect(openAiCalls).toBe(1); // Non-transient billing error: never retried!
 
-    // Verify per-provider-attempt quota was incremented for both admission (1st) and Gemini fallback (2nd)
+    // Verify per-provider-attempt quota was incremented via 1 atomic dual-key EVAL per attempt (admission + Gemini fallback = 2)
     const evalCalls = (globalThis.fetch as any).mock.calls.filter((c: any[]) => String(c[0]).includes('redis.example'));
-    expect(evalCalls.length).toBeGreaterThanOrEqual(4); // 2 attempts * (actor + global)
+    expect(evalCalls.length).toBe(2);
 
     delete process.env.UPSTASH_REDIS_REST_URL;
     delete process.env.UPSTASH_REDIS_REST_TOKEN;

@@ -33,9 +33,11 @@ export function metricsFor(s: RepoSnapshot): Metrics {
     (c) => c.lastCommitAt !== null && daysBetween(c.lastCommitAt, cap) < DAY,
   ).length;
 
-  const inactiveTopContributors = topContributors(s.contributors).filter(
-    (c) => c.lastCommitAt === null || daysBetween(c.lastCommitAt, cap) >= DAY,
+  const top5 = topContributors(s.contributors);
+  const inactiveTopContributors = top5.filter(
+    (c) => c.lastCommitAt !== null && daysBetween(c.lastCommitAt, cap) >= DAY,
   ).length;
+  const unknownTopContributors = top5.filter((c) => c.lastCommitAt === null).length;
 
   const open = s.issues.filter((i) => i.state === 'open');
 
@@ -44,7 +46,7 @@ export function metricsFor(s: RepoSnapshot): Metrics {
   ).length;
 
   const lastRelease = s.releases[0];
-  const daysSinceRelease = lastRelease ? daysBetween(lastRelease.publishedAt, cap) : daysSincePush;
+  const daysSinceRelease = lastRelease ? daysBetween(lastRelease.publishedAt, cap) : null;
 
   return {
     daysSincePush,
@@ -53,6 +55,7 @@ export function metricsFor(s: RepoSnapshot): Metrics {
     contributorsActive,
     contributorsTotal: s.contributors.length,
     inactiveTopContributors,
+    unknownTopContributors,
     openIssues: open.length,
     medianOpenIssueAgeDays: median(open.map((i) => daysBetween(i.createdAt, cap))),
     staleOpenPrs,

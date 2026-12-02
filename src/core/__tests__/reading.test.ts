@@ -30,42 +30,42 @@ const EXPECTED: Record<
   'github__hub.json': {
     verdict: 'dead',
     cause: 'maintainer-exhaustion',
-    vitality: 0,
+    vitality: 8,
     push: 1025,
     median: 1164,
   },
   'facebook__react.json': {
     verdict: 'alive',
     cause: 'unknown',
-    vitality: 94,
+    vitality: 100,
     push: 0,
     median: 2,
   },
   'request__request.json': {
     verdict: 'dead',
     cause: 'maintainer-exhaustion',
-    vitality: 12,
+    vitality: 25,
     push: 831,
     median: 1101,
   },
   'moment__moment.json': {
     verdict: 'alive',
     cause: 'unknown',
-    vitality: 86,
+    vitality: 92,
     push: 46,
     median: 55,
   },
   'angular__angular.json': {
     verdict: 'alive',
     cause: 'unknown',
-    vitality: 96,
+    vitality: 100,
     push: 0,
     median: 4,
   },
   'gulpjs__gulp.json': {
     verdict: 'dormant',
     cause: 'maintainer-exhaustion',
-    vitality: 46,
+    vitality: 50,
     push: 287,
     median: 882,
   },
@@ -132,7 +132,7 @@ describe('real captured fixtures', () => {
   it('reports a cause with numeric evidence for the dead repos', () => {
     const hub = computeReading(loadFixture('github__hub.json'));
     expect(hub.evidence).toContain('1164');
-    expect(hub.evidence).toContain('5 of the top five');
+    expect(hub.evidence).toContain('1 of the top five');
     const request = computeReading(loadFixture('request__request.json'));
     expect(request.evidence).toContain('1101');
   });

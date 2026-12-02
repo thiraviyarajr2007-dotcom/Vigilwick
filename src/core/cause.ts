@@ -16,11 +16,11 @@ export function causeFor(m: Metrics): CauseVerdict {
   if (m.medianOpenIssueAgeDays >= 180 && m.inactiveTopContributors >= 1) {
     return {
       cause: 'maintainer-exhaustion',
-      evidence: `open issues are ${m.medianOpenIssueAgeDays} days old at the median, and ${m.inactiveTopContributors} of the top five contributors have been silent for 365 days or more`,
+      evidence: `observed signal suggests possible maintainer exhaustion: open issues are ${m.medianOpenIssueAgeDays} days old at the median, and ${m.inactiveTopContributors} of the top five contributors have no recorded commit in 365 days or more`,
     };
   }
 
-  if (m.staleOpenPrs >= 3 && m.daysSinceRelease >= 365) {
+  if (m.staleOpenPrs >= 3 && m.daysSinceRelease !== null && m.daysSinceRelease >= 365) {
     return {
       cause: 'stalled-release',
       evidence: `${m.staleOpenPrs} pull requests have waited more than 180 days, and the last release was ${m.daysSinceRelease} days ago`,

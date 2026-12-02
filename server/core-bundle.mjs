@@ -6,9 +6,9 @@ function causeFor(m) {
 	};
 	if (m.medianOpenIssueAgeDays >= 180 && m.inactiveTopContributors >= 1) return {
 		cause: "maintainer-exhaustion",
-		evidence: `open issues are ${m.medianOpenIssueAgeDays} days old at the median, and ${m.inactiveTopContributors} of the top five contributors have been silent for 365 days or more`
+		evidence: `observed signal suggests possible maintainer exhaustion: open issues are ${m.medianOpenIssueAgeDays} days old at the median, and ${m.inactiveTopContributors} of the top five contributors have no recorded commit in 365 days or more`
 	};
-	if (m.staleOpenPrs >= 3 && m.daysSinceRelease >= 365) return {
+	if (m.staleOpenPrs >= 3 && m.daysSinceRelease !== null && m.daysSinceRelease >= 365) return {
 		cause: "stalled-release",
 		evidence: `${m.staleOpenPrs} pull requests have waited more than 180 days, and the last release was ${m.daysSinceRelease} days ago`
 	};
@@ -67,11 +67,13 @@ function metricsFor(s) {
 	const latestCommitAt = latestCommitRecord(s)?.at;
 	const commits90d = s.commits.filter((c) => daysBetween(c.at, cap) < 90).length;
 	const contributorsActive = s.contributors.filter((c) => c.lastCommitAt !== null && daysBetween(c.lastCommitAt, cap) < DAY).length;
-	const inactiveTopContributors = topContributors(s.contributors).filter((c) => c.lastCommitAt === null || daysBetween(c.lastCommitAt, cap) >= DAY).length;
+	const top5 = topContributors(s.contributors);
+	const inactiveTopContributors = top5.filter((c) => c.lastCommitAt !== null && daysBetween(c.lastCommitAt, cap) >= DAY).length;
+	const unknownTopContributors = top5.filter((c) => c.lastCommitAt === null).length;
 	const open = s.issues.filter((i) => i.state === "open");
 	const staleOpenPrs = s.pulls.filter((p) => p.state === "open" && daysBetween(p.createdAt, cap) > 180).length;
 	const lastRelease = s.releases[0];
-	const daysSinceRelease = lastRelease ? daysBetween(lastRelease.publishedAt, cap) : daysSincePush;
+	const daysSinceRelease = lastRelease ? daysBetween(lastRelease.publishedAt, cap) : null;
 	return {
 		daysSincePush,
 		daysSinceLastCommit: latestCommitAt ? daysBetween(latestCommitAt, cap) : null,
@@ -79,6 +81,7 @@ function metricsFor(s) {
 		contributorsActive,
 		contributorsTotal: s.contributors.length,
 		inactiveTopContributors,
+		unknownTopContributors,
 		openIssues: open.length,
 		medianOpenIssueAgeDays: median(open.map((i) => daysBetween(i.createdAt, cap))),
 		staleOpenPrs,
@@ -191,25 +194,31 @@ function planFor(s, m) {
 		basis: `median open issue age ${m.medianOpenIssueAgeDays}d`
 	});
 	const top = [...s.contributors].sort((a, b) => b.commits - a.commits || a.login.localeCompare(b.login))[0];
-	if (top) steps.push({
-		step: `Ask ${top.login} for a maintainer handoff \u2014 their last recorded commit was ${top.lastCommitAt ?? "before the window"}.`,
-		basis: `${m.inactiveTopContributors} of the top five are silent`
+	if (top && (m.daysSincePush >= 180 || m.inactiveTopContributors >= 1)) steps.push({
+		step: `Ask ${top.login} for a maintainer handoff \u2014 their last recorded commit was ${top.lastCommitAt ?? "not observed in sampled commits (activity unknown)"}.`,
+		basis: `${m.inactiveTopContributors} of the top five confirmed silent ≥ 365d`
 	});
 	if (m.staleOpenPrs > 0) steps.push({
-		step: `Triage ${m.staleOpenPrs} pull request${m.staleOpenPrs === 1 ? "" : "s"} older than 180 days.`,
-		basis: `${m.staleOpenPrs} stale open PRs`
+		step: `Triage ${m.staleOpenPrs} pull request${m.staleOpenPrs === 1 ? "" : "s"} older than 180 days (sampled).`,
+		basis: `${m.staleOpenPrs} sampled stale open PRs`
 	});
 	if (steps.length < 3) steps.push({
-		step: `Cut a release from the last green commit on ${s.repo.defaultBranch}.`,
-		basis: `${m.daysSinceRelease}d since the last release`
+		step: `Verify CI checks and cut a release from a verified commit on ${s.repo.defaultBranch}.`,
+		basis: m.daysSinceRelease !== null ? `${m.daysSinceRelease}d since the last release` : "no release recorded"
 	});
-	if (steps.length < 3) steps.push({
+	if (steps.length < 3) steps.push(m.daysSincePush >= 180 ? {
 		step: "Write a maintenance note in the README so the next visitor knows the project is dormant.",
-		basis: `${m.daysSincePush}d since the last commit`
+		basis: `${m.daysSincePush}d since the last repository push`
+	} : {
+		step: "Document local setup, test commands, and contribution expectations in README or CONTRIBUTING.md.",
+		basis: `${m.daysSincePush}d since the last repository push`
 	});
-	if (steps.length < 3) steps.push({
+	if (steps.length < 3) steps.push(m.daysSincePush >= 365 ? {
 		step: "If no maintainer comes forward, archive the repository so forks can be found from the original page.",
-		basis: `${m.openIssues} open issues, ${m.contributorsActive} active contributors`
+		basis: `${m.openIssues} sampled open issues, ${m.contributorsActive} active contributors`
+	} : {
+		step: "Keep the issue and pull request queue triaged with clear labels and milestone expectations.",
+		basis: `${m.openIssues} sampled open issues, ${m.contributorsActive} active contributors`
 	});
 	return steps.slice(0, 3);
 }
@@ -237,7 +246,11 @@ function verdictFor(m) {
 function clamp01(n) {
 	return Math.min(100, Math.max(0, n));
 }
-function vitalityBreakdown(m) {
+function vitalityBreakdown(m, collectionStatus) {
+	const issuesFailed = collectionStatus?.issues?.status === "failed";
+	const pullsFailed = collectionStatus?.pulls?.status === "failed";
+	const releasesFailed = collectionStatus?.releases?.status === "failed";
+	const contributorsFailed = collectionStatus?.contributors?.status === "failed";
 	return [
 		{
 			key: "push",
@@ -249,30 +262,34 @@ function vitalityBreakdown(m) {
 		{
 			key: "issues",
 			label: "Issue responsiveness",
-			penalty: Math.min(20, Math.floor(m.medianOpenIssueAgeDays / 30)),
+			penalty: issuesFailed ? 0 : Math.min(20, Math.floor(m.medianOpenIssueAgeDays / 30)),
 			maxPenalty: 20,
-			detail: `median open issue age ${m.medianOpenIssueAgeDays}d`
+			detail: issuesFailed ? "unavailable (endpoint failed)" : `sampled median open issue age ${m.medianOpenIssueAgeDays}d`,
+			unavailable: issuesFailed
 		},
 		{
 			key: "pulls",
 			label: "Pull request maintenance",
-			penalty: Math.min(15, m.staleOpenPrs * 3),
+			penalty: pullsFailed ? 0 : Math.min(15, m.staleOpenPrs * 3),
 			maxPenalty: 15,
-			detail: `${m.staleOpenPrs} open PRs > 180d`
+			detail: pullsFailed ? "unavailable (endpoint failed)" : `${m.staleOpenPrs} sampled open PRs > 180d`,
+			unavailable: pullsFailed
 		},
 		{
 			key: "release",
 			label: "Release cadence",
-			penalty: Math.min(15, Math.floor(m.daysSinceRelease / 90)),
+			penalty: releasesFailed || m.daysSinceRelease === null ? 0 : Math.min(15, Math.floor(m.daysSinceRelease / 90)),
 			maxPenalty: 15,
-			detail: `${m.daysSinceRelease}d since last release`
+			detail: releasesFailed ? "unavailable (endpoint failed)" : m.daysSinceRelease === null ? "no release recorded" : `${m.daysSinceRelease}d since last release`,
+			unavailable: releasesFailed
 		},
 		{
 			key: "people",
 			label: "Contributor continuity",
-			penalty: Math.min(10, m.inactiveTopContributors * 2),
+			penalty: contributorsFailed ? 0 : Math.min(10, m.inactiveTopContributors * 2),
 			maxPenalty: 10,
-			detail: `${m.inactiveTopContributors} of top 5 silent ≥ 365d`
+			detail: contributorsFailed ? "unavailable (endpoint failed)" : m.unknownTopContributors && m.unknownTopContributors > 0 ? `${m.inactiveTopContributors} of top 5 confirmed silent ≥ 365d (${m.unknownTopContributors} unknown)` : `${m.inactiveTopContributors} of top 5 silent ≥ 365d`,
+			unavailable: contributorsFailed
 		}
 	];
 }
@@ -328,29 +345,48 @@ function assessCoverage(s) {
 	const available = [];
 	const missing = [];
 	const limitations = [];
+	const status = s.collectionStatus;
 	if (s.repo.createdAt && s.repo.pushedAt) available.push("repository metadata");
-	if (s.commits.length > 0) available.push(`${s.commits.length} commits`);
-	else missing.push("commit history");
-	if (s.contributors.length > 0) available.push(`${s.contributors.length} contributors`);
-	else missing.push("contributor statistics");
-	if (s.issues.length > 0) available.push(`${s.issues.length} issues`);
-	else missing.push("issue history");
-	if (s.pulls.length > 0) available.push(`${s.pulls.length} pull requests`);
-	else missing.push("pull request history");
-	if (s.releases.length > 0) available.push(`${s.releases.length} releases`);
-	else missing.push("release tags");
-	if (s.readmeExcerpt && s.readmeExcerpt.trim().length > 0) available.push("README excerpt");
+	const inspectCollection = (key, count, label, missingLabel) => {
+		const entry = status?.[key];
+		if (entry) {
+			if (entry.status === "failed") {
+				missing.push(`${missingLabel} (endpoint failed)`);
+				limitations.push(`${label} endpoint failed; absence cannot be confirmed.`);
+				return;
+			}
+			if (entry.status === "truncated") {
+				available.push(`${count} ${label} (truncated sample)`);
+				limitations.push(`${label} truncated at ${count} captured items; older history is not inspected.`);
+				return;
+			}
+			available.push(count === 0 ? `0 ${label} (confirmed empty)` : `${count} ${label}`);
+			return;
+		}
+		if (count > 0) available.push(`${count} ${label}`);
+		else missing.push(missingLabel);
+	};
+	inspectCollection("commits", s.commits.length, "commits", "commit history");
+	inspectCollection("contributors", s.contributors.length, "contributors", "contributor statistics");
+	inspectCollection("issues", s.issues.length, "issues", "issue history");
+	inspectCollection("pulls", s.pulls.length, "pull requests", "pull request history");
+	inspectCollection("releases", s.releases.length, "releases", "release tags");
+	if (status?.readme?.status === "failed") missing.push("README documentation (endpoint failed)");
+	else if (s.readmeExcerpt && s.readmeExcerpt.trim().length > 0) available.push("README excerpt");
+	else if (status?.readme?.status === "ok") available.push("no README present (confirmed)");
 	else missing.push("README documentation");
-	if (s.rootFiles && s.rootFiles.length > 0) available.push("root file manifest");
+	if (status?.rootFiles?.status === "failed") missing.push("root file manifest (endpoint failed)");
+	else if (s.rootFiles && s.rootFiles.length > 0) available.push("root file manifest");
+	else if (status?.rootFiles?.status === "ok") available.push("empty root file manifest (confirmed)");
 	else missing.push("root file manifest");
 	const percent = Math.round(available.length / 8 * 100);
 	const level = available.length >= 5 ? "sufficient" : available.length >= 3 ? "partial" : "insufficient";
-	if (s.commits.length >= 100 || s.issues.length >= 100 || s.pulls.length >= 100) {
+	if (!status && (s.commits.length >= 100 || s.issues.length >= 100 || s.pulls.length >= 100)) {
 		const cap = s.commits.length >= 200 || s.issues.length >= 200 || s.pulls.length >= 200 ? 200 : 100;
 		limitations.push(`Bounded to the latest ${cap} items per endpoint; older history is not inspected.`);
 	}
-	if (!s.readmeExcerpt) limitations.push("README content was not present in this snapshot; deprecation notices in prose may be unseen.");
-	if (!s.rootFiles || s.rootFiles.length === 0) limitations.push("Root repository file list was not fetched; build/CI file paths cannot be verified.");
+	if (!s.readmeExcerpt && status?.readme?.status !== "ok") limitations.push("README content was not present in this snapshot; deprecation notices in prose may be unseen.");
+	if ((!s.rootFiles || s.rootFiles.length === 0) && status?.rootFiles?.status !== "ok") limitations.push("Root repository file list was not fetched; build/CI file paths cannot be verified.");
 	return {
 		percent,
 		level,
@@ -511,15 +547,15 @@ function analyzeRepository(r) {
 	const { posture, summary: postureSummary } = classifyPosture(r, coverage, deprecation);
 	const eco = ecosystemFromFiles(s.rootFiles ?? []);
 	const observedFacts = [
-		`Repository ${s.repo.owner}/${s.repo.name} created ${s.repo.createdAt}; last push ${s.repo.pushedAt} (${m.daysSincePush}d before capture).`,
-		`${m.commits90d} commits in the 90 days before ${s.capturedAt}; ${m.contributorsActive} of ${m.contributorsTotal} captured contributors active within 365d.`,
-		`${m.openIssues} open issues (median age ${m.medianOpenIssueAgeDays}d) and ${m.staleOpenPrs} open PRs older than 180 days.`
+		`Repository ${s.repo.owner}/${s.repo.name} created ${s.repo.createdAt}; last repository push ${s.repo.pushedAt} (${m.daysSincePush}d before capture).`,
+		`${m.commits90d} sampled commits in the 90 days before ${s.capturedAt}; ${s.collectionStatus?.contributors?.status === "failed" ? "contributor statistics unavailable (endpoint failed)" : `${m.contributorsActive} of ${m.contributorsTotal} sampled contributors active within 365d`}.`,
+		`${s.collectionStatus?.issues?.status === "failed" ? "issue history unavailable (endpoint failed)" : `${m.openIssues} sampled open issues (sampled median age ${m.medianOpenIssueAgeDays}d)`} and ${s.collectionStatus?.pulls?.status === "failed" ? "pull request history unavailable (endpoint failed)" : `${m.staleOpenPrs} sampled open PRs older than 180 days`}.`
 	];
 	if (s.repo.license) observedFacts.push(`Declared license: ${s.repo.license}.`);
 	if (s.releases[0]) observedFacts.push(`Latest captured release: ${s.releases[0].tag} (${s.releases[0].publishedAt}).`);
 	const inferredProblems = [];
 	if (deprecation.deprecated && deprecation.reason) inferredProblems.push(deprecation.reason);
-	if (m.daysSincePush >= 365 && !s.repo.archived) inferredProblems.push(`Extended commit silence (${m.daysSincePush}d) suggests maintainer departure or pause.`);
+	if (m.daysSincePush >= 365 && !s.repo.archived) inferredProblems.push(`Extended repository silence (${m.daysSincePush}d since last push) suggests maintainer departure or pause.`);
 	if (m.medianOpenIssueAgeDays >= 180 && m.openIssues > 0) inferredProblems.push(`High median open issue age (${m.medianOpenIssueAgeDays}d) indicates an unaddressed triage backlog.`);
 	if (m.staleOpenPrs > 0) inferredProblems.push(`${m.staleOpenPrs} pull request(s) waiting > 180 days indicates review bottleneck.`);
 	if (inferredProblems.length === 0) inferredProblems.push("No acute maintenance breakdown inferred from the captured signals.");
@@ -532,7 +568,11 @@ function analyzeRepository(r) {
 		deprecation,
 		observedFacts,
 		inferredProblems,
-		unknowns: [...coverage.missingSignals.map((sig) => `Missing signal: ${sig} was not present in this snapshot.`), "Private maintainer communications, security advisories, and off-GitHub usage cannot be observed."],
+		unknowns: [
+			...coverage.missingSignals.map((sig) => `Missing signal: ${sig} was not present in this snapshot.`),
+			...m.unknownTopContributors && m.unknownTopContributors > 0 ? [`${m.unknownTopContributors} of top 5 contributor(s) have unknown commit history in the sampled window.`] : [],
+			"Private maintainer communications, security advisories, and off-GitHub usage cannot be observed."
+		],
 		recommendations: buildRecommendations(s, m, posture, deprecation, eco, baseUrl),
 		contributions: discoverContributions(s, m, deprecation)
 	};
@@ -658,9 +698,9 @@ function buildRecommendations(s, m, posture, deprecation, eco, baseUrl) {
 		verificationSteps: ["Check out PR locally, rebase onto default branch, and run full test suite."],
 		risks: ["Original PR author may no longer respond, requiring a co-authored follow-up PR."]
 	});
-	else if (topContrib) recs.push({
-		problem: `Maintainer continuity risk (${m.inactiveTopContributors} of top 5 contributors silent ≥ 365 days).`,
-		evidence: `Top contributor ${topContrib.login} (${topContrib.commits} commits) last observed ${topContrib.lastCommitAt ?? "before captured window"}.`,
+	else if (topContrib && (m.inactiveTopContributors >= 1 || posture !== "keep-as-is" && m.daysSincePush >= 180)) recs.push({
+		problem: `Maintainer continuity risk (${m.inactiveTopContributors} of top 5 contributors confirmed silent ≥ 365 days).`,
+		evidence: `Top contributor ${topContrib.login} (${topContrib.commits} commits) last observed ${topContrib.lastCommitAt ?? "not observed in sampled commits (activity unknown)"}.`,
 		action: `Reach out politely to ${topContrib.login} regarding maintainer handoff, co-maintainer permissions, or official maintenance status.`,
 		referenceLabel: `${s.repo.owner}/${s.repo.name} contributors`,
 		referenceUrl: `${baseUrl}/graphs/contributors`,
@@ -672,20 +712,23 @@ function buildRecommendations(s, m, posture, deprecation, eco, baseUrl) {
 		verificationSteps: ["Record response in README or GOVERNANCE/MAINTENANCE documentation."],
 		risks: ["Maintainer may be unreachable, in which case a transparent community fork is the clean path."]
 	});
-	if (recs.length < 3) recs.push({
-		problem: `Release & CI cadence has stalled (${m.daysSinceRelease} days since last release).`,
-		evidence: s.releases[0] ? `Last release ${s.releases[0].tag} published ${s.releases[0].publishedAt}.` : `No releases recorded; last push ${s.repo.pushedAt}.`,
-		action: `Verify automated tests pass on ${s.repo.defaultBranch} in a clean ${eco.ecosystem} environment and document maintenance status.`,
-		referenceLabel: "Releases",
-		referenceUrl: `${baseUrl}/releases`,
-		files: eco.verifiedBuildFiles,
-		skills: eco.skills,
-		effort: "Moderate (2–6 hours depending on dependency rot)",
-		benefit: "Establishes a reproducible baseline before cutting any new release.",
-		acceptanceCriteria: ["Clean CI run passes on the default branch without skipping tests.", "MAINTENANCE.md or README clearly states current support level."],
-		verificationSteps: ["Run build and test suite in a fresh container or CI workflow.", "Verify lockfile and runtime version compatibility."],
-		risks: ["Transitive dependency updates may introduce breaking changes if upgraded blindly."]
-	});
+	if (recs.length < 3) {
+		const releaseFailed = s.collectionStatus?.releases?.status === "failed";
+		recs.push({
+			problem: releaseFailed ? "Release history could not be retrieved (endpoint failed)." : m.daysSinceRelease !== null && m.daysSinceRelease >= 365 ? `Release cadence has stalled (${m.daysSinceRelease} days since last release).` : m.daysSinceRelease !== null ? `Verify release & CI baseline (${m.daysSinceRelease} days since last captured release).` : "No published releases recorded in captured history.",
+			evidence: s.releases[0] ? `Last release ${s.releases[0].tag} published ${s.releases[0].publishedAt}.` : `No releases recorded; last push ${s.repo.pushedAt}.`,
+			action: `Verify automated tests pass on ${s.repo.defaultBranch} in a clean ${eco.ecosystem} environment and document maintenance status.`,
+			referenceLabel: "Releases",
+			referenceUrl: `${baseUrl}/releases`,
+			files: eco.verifiedBuildFiles,
+			skills: eco.skills,
+			effort: "Moderate (2–6 hours depending on dependency rot)",
+			benefit: "Establishes a reproducible baseline before cutting any new release.",
+			acceptanceCriteria: ["Clean CI run passes on the default branch without skipping tests.", "MAINTENANCE.md or README clearly states current support level."],
+			verificationSteps: ["Run build and test suite in a fresh container or CI workflow.", "Verify lockfile and runtime version compatibility."],
+			risks: ["Transitive dependency updates may introduce breaking changes if upgraded blindly."]
+		});
+	}
 	while (recs.length < 3) recs.push({
 		problem: "Onboarding friction for new contributors.",
 		evidence: `Captured root files: ${(s.rootFiles ?? []).join(", ") || "not verified"}.`,

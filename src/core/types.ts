@@ -89,10 +89,12 @@ export interface Metrics {
   contributorsActive: number;
   contributorsTotal: number;
   inactiveTopContributors: number;
+  unknownTopContributors?: number;
   openIssues: number;
   medianOpenIssueAgeDays: number;
   staleOpenPrs: number;
-  daysSinceRelease: number;
+  /** Null when no release is recorded in the captured snapshot. */
+  daysSinceRelease: number | null;
   archived: boolean;
 }
 

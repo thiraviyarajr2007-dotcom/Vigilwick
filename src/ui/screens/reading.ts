@@ -35,7 +35,7 @@ function buildTimeline(r: Reading): TimelineEvent[] {
   if (oldestOpen) {
     events.push({
       date: isoDate(oldestOpen.createdAt),
-      label: `Oldest unresolved issue #${oldestOpen.number}`,
+      label: `${s.collectionStatus?.issues?.status === 'truncated' ? 'Oldest captured' : 'Oldest'} unresolved issue #${oldestOpen.number}`,
       detail: oldestOpen.title,
       url: oldestOpen.url,
       verified: true,
@@ -46,7 +46,7 @@ function buildTimeline(r: Reading): TimelineEvent[] {
   if (lastRelease && lastRelease.publishedAt) {
     events.push({
       date: isoDate(lastRelease.publishedAt),
-      label: `Latest release ${lastRelease.tag}`,
+      label: `Latest captured release ${lastRelease.tag}`,
       detail: lastRelease.body.split('\n')[0]?.trim() || 'Release published in the captured window',
       url: `${repoUrl}/releases/tag/${lastRelease.tag}`,
       verified: true,
@@ -57,7 +57,7 @@ function buildTimeline(r: Reading): TimelineEvent[] {
   if (latestCommit) {
     events.push({
       date: isoDate(latestCommit.at),
-      label: `Latest commit ${latestCommit.sha.slice(0, 7)}`,
+      label: `Latest captured commit ${latestCommit.sha.slice(0, 7)}`,
       detail: `${latestCommit.author}: ${latestCommit.message}`,
       url: `${repoUrl}/commit/${latestCommit.sha}`,
       verified: true,
@@ -66,7 +66,10 @@ function buildTimeline(r: Reading): TimelineEvent[] {
     events.push({
       date: isoDate(s.repo.pushedAt),
       label: 'Last recorded push',
-      detail: 'No individual commits were returned in the captured window',
+      detail:
+        s.collectionStatus?.commits?.status === 'failed'
+          ? 'Commit history could not be retrieved (endpoint failed)'
+          : 'No individual commits were returned in the captured window',
       url: repoUrl,
       verified: true,
     });
@@ -93,10 +96,13 @@ export function reading(opened: Opened): Screen {
     if (entry?.status === 'failed') return 'unknown';
     return entry?.status === 'truncated' ? `${num(value)} (sample)` : num(value);
   };
-  const breakdown = vitalityBreakdown(r.metrics);
+  const breakdown = vitalityBreakdown(r.metrics, s.collectionStatus);
   const timeline = buildTimeline(r);
   const intel = opened.intelligence;
   const sparseData = intel.coverage.level === 'insufficient';
+  const hasPartialCollection = Boolean(
+    s.collectionStatus && Object.values(s.collectionStatus).some((entry) => entry.status !== 'ok'),
+  );
   const analysisLabel =
     intel.mode === 'ai'
       ? `AI SYNTHESIS (${intel.provenance?.provider ?? 'ai'} / ${intel.provenance?.model ?? intel.modelLabel ?? 'model'})`
@@ -106,10 +112,27 @@ export function reading(opened: Opened): Screen {
     : 'deterministic local rules';
   const postureLabel = intel.posture.replace(/-/g, ' ').toUpperCase();
 
-  const note =
-    opened.source === 'held'
-      ? `Held reading, captured from the GitHub public record on ${s.capturedAt}. This chamber can read it with the network unplugged.`
-      : `Read from the GitHub public record just now: up to 100 commits, issues and pull requests, and 5 releases.`;
+  const collectionNote = (() => {
+    if (opened.source === 'held') {
+      return `Held reading, captured from the GitHub public record on ${s.capturedAt}. This chamber can read it with the network unplugged.`;
+    }
+    if (!s.collectionStatus) {
+      return `Read from the GitHub public record on ${s.capturedAt} using bounded endpoint pagination.`;
+    }
+    const truncated = Object.entries(s.collectionStatus)
+      .filter(([, e]) => e.status === 'truncated')
+      .map(([k, e]) => `${k} (${e.count} sampled)`);
+    const failed = Object.entries(s.collectionStatus)
+      .filter(([, e]) => e.status === 'failed')
+      .map(([k]) => k);
+    const parts: string[] = [];
+    if (truncated.length > 0) parts.push(`truncated samples: ${truncated.join(', ')}`);
+    if (failed.length > 0) parts.push(`unavailable endpoints: ${failed.join(', ')}`);
+    return parts.length > 0
+      ? `Read from the GitHub public record on ${s.capturedAt} (${parts.join('; ')}).`
+      : `Read from the GitHub public record on ${s.capturedAt}; all queried endpoints completed within bounds.`;
+  })();
+  const note = collectionNote;
 
   const body = html`
     <div class="reading-wrap">
@@ -157,7 +180,7 @@ export function reading(opened: Opened): Screen {
                       affect some counts. Treat this vitality score as provisional; missing data is not zero.</p>`
                   : ''}
                 <div class="vitality-breakdown-head">
-                  <span>Vitality score breakdown (heuristic)</span>
+                  <span>Vitality score breakdown (${hasPartialCollection ? 'provisional heuristic' : 'heuristic'})</span>
                   <span>100 − penalties = ${num(r.vitality)}/100</span>
                 </div>
                 <div class="breakdown-grid">
@@ -221,8 +244,8 @@ export function reading(opened: Opened): Screen {
                 <div class="row">
                   <dt>Days since last release</dt>
                   <dd>
-                    ${s.collectionStatus?.releases?.status === 'failed' ? 'unknown' : days(r.metrics.daysSinceRelease)}
-                    <small>${release ? release.tag : 'no release recorded'}</small>
+                    ${s.collectionStatus?.releases?.status === 'failed' ? 'unknown' : r.metrics.daysSinceRelease == null ? 'none' : days(r.metrics.daysSinceRelease)}
+                    <small>${s.collectionStatus?.releases?.status === 'failed' ? 'release history unavailable' : release ? release.tag : 'no release recorded'}</small>
                   </dd>
                 </div>
                 <div class="row">

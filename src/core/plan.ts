@@ -23,41 +23,55 @@ export function planFor(s: RepoSnapshot, m: Metrics): PlanStep[] {
     (a, b) => b.commits - a.commits || a.login.localeCompare(b.login),
   )[0];
 
-  if (top) {
+  if (top && (m.daysSincePush >= 180 || m.inactiveTopContributors >= 1)) {
     steps.push({
       step: `Ask ${top.login} for a maintainer handoff \u2014 their last recorded commit was ${
-        top.lastCommitAt ?? 'before the window'
+        top.lastCommitAt ?? 'not observed in sampled commits (activity unknown)'
       }.`,
-      basis: `${m.inactiveTopContributors} of the top five are silent`,
+      basis: `${m.inactiveTopContributors} of the top five confirmed silent ≥ 365d`,
     });
   }
 
   if (m.staleOpenPrs > 0) {
     steps.push({
-      step: `Triage ${m.staleOpenPrs} pull request${m.staleOpenPrs === 1 ? '' : 's'} older than 180 days.`,
-      basis: `${m.staleOpenPrs} stale open PRs`,
+      step: `Triage ${m.staleOpenPrs} pull request${m.staleOpenPrs === 1 ? '' : 's'} older than 180 days (sampled).`,
+      basis: `${m.staleOpenPrs} sampled stale open PRs`,
     });
   }
 
   if (steps.length < 3) {
     steps.push({
-      step: `Cut a release from the last green commit on ${s.repo.defaultBranch}.`,
-      basis: `${m.daysSinceRelease}d since the last release`,
+      step: `Verify CI checks and cut a release from a verified commit on ${s.repo.defaultBranch}.`,
+      basis: m.daysSinceRelease !== null ? `${m.daysSinceRelease}d since the last release` : 'no release recorded',
     });
   }
 
   if (steps.length < 3) {
-    steps.push({
-      step: 'Write a maintenance note in the README so the next visitor knows the project is dormant.',
-      basis: `${m.daysSincePush}d since the last commit`,
-    });
+    steps.push(
+      m.daysSincePush >= 180
+        ? {
+            step: 'Write a maintenance note in the README so the next visitor knows the project is dormant.',
+            basis: `${m.daysSincePush}d since the last repository push`,
+          }
+        : {
+            step: 'Document local setup, test commands, and contribution expectations in README or CONTRIBUTING.md.',
+            basis: `${m.daysSincePush}d since the last repository push`,
+          },
+    );
   }
 
   if (steps.length < 3) {
-    steps.push({
-      step: 'If no maintainer comes forward, archive the repository so forks can be found from the original page.',
-      basis: `${m.openIssues} open issues, ${m.contributorsActive} active contributors`,
-    });
+    steps.push(
+      m.daysSincePush >= 365
+        ? {
+            step: 'If no maintainer comes forward, archive the repository so forks can be found from the original page.',
+            basis: `${m.openIssues} sampled open issues, ${m.contributorsActive} active contributors`,
+          }
+        : {
+            step: 'Keep the issue and pull request queue triaged with clear labels and milestone expectations.',
+            basis: `${m.openIssues} sampled open issues, ${m.contributorsActive} active contributors`,
+          },
+    );
   }
 
   return steps.slice(0, 3);

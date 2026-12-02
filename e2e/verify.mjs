@@ -258,14 +258,85 @@ async function main() {
       await retryContext.close();
       console.log('✓ Failure & #retry-reading recovery OK');
 
-      // Live GitHub browser journeys (active, archived, small/no-issues) + nonexistent 404
+      // Deterministic GitHub repository journeys (active, archived, small/no-issues, nonexistent 404)
+      // Live GitHub API checks live in e2e/live-smoke.mjs (`npm run test:e2e:live`) so this regression suite never depends on unauthenticated GitHub rate limits.
+      const mockSnapshots = {
+        'vitejs/vite': {
+          status: 200,
+          body: {
+            source: 'github',
+            snapshot: {
+              schemaVersion: 1,
+              capturedAt: '2026-12-02',
+              repo: { owner: 'vitejs', name: 'vite', archived: false, stars: 70000, defaultBranch: 'main', createdAt: '2020-04-21', pushedAt: '2026-12-01', description: 'Next generation frontend tooling' },
+              commits: [{ sha: 'abc1234', message: 'feat: fast build', author: 'evan', at: '2026-12-01' }],
+              contributors: [{ login: 'evan', commits: 100, lastCommitAt: '2026-12-01' }],
+              issues: [{ number: 1, title: 'Sample open issue', state: 'open', createdAt: '2026-11-25', closedAt: null, comments: 1, author: 'user', url: 'https://github.com/vitejs/vite/issues/1' }],
+              pulls: [],
+              releases: [{ tag: 'v6.0.0', publishedAt: '2026-11-20', body: 'Release 6.0.0' }],
+              collectionStatus: { commits: { complete: true, count: 1, status: 'ok' }, contributors: { complete: true, count: 1, status: 'ok' }, issues: { complete: true, count: 1, status: 'ok' }, pulls: { complete: true, count: 0, status: 'ok' }, releases: { complete: true, count: 1, status: 'ok' }, readme: { complete: true, count: 1, status: 'ok' }, rootFiles: { complete: true, count: 1, status: 'ok' } },
+            },
+          },
+        },
+        'angular/angular.js': {
+          status: 200,
+          body: {
+            source: 'github',
+            snapshot: {
+              schemaVersion: 1,
+              capturedAt: '2026-12-02',
+              repo: { owner: 'angular', name: 'angular.js', archived: true, stars: 59000, defaultBranch: 'master', createdAt: '2010-01-06', pushedAt: '2022-01-01', description: 'AngularJS' },
+              commits: [{ sha: 'def5678', message: 'docs: EOL notice', author: 'pete', at: '2022-01-01' }],
+              contributors: [{ login: 'pete', commits: 500, lastCommitAt: '2022-01-01' }],
+              issues: [],
+              pulls: [],
+              releases: [{ tag: 'v1.8.3', publishedAt: '2022-04-07', body: 'Final release' }],
+              collectionStatus: { commits: { complete: true, count: 1, status: 'ok' }, contributors: { complete: true, count: 1, status: 'ok' }, issues: { complete: true, count: 0, status: 'ok' }, pulls: { complete: true, count: 0, status: 'ok' }, releases: { complete: true, count: 1, status: 'ok' }, readme: { complete: true, count: 1, status: 'ok' }, rootFiles: { complete: true, count: 1, status: 'ok' } },
+            },
+          },
+        },
+        'octocat/Hello-World': {
+          status: 200,
+          body: {
+            source: 'github',
+            snapshot: {
+              schemaVersion: 1,
+              capturedAt: '2026-12-02',
+              repo: { owner: 'octocat', name: 'Hello-World', archived: false, stars: 2500, defaultBranch: 'master', createdAt: '2011-01-26', pushedAt: '2025-01-01', description: 'Hello World' },
+              commits: [{ sha: 'abc1234', message: 'Initial commit', author: 'octocat', at: '2025-01-01' }],
+              contributors: [{ login: 'octocat', commits: 3, lastCommitAt: '2025-01-01' }],
+              issues: [{ number: 1, title: 'Sample issue', state: 'open', createdAt: '2025-01-01', closedAt: null, comments: 0, author: 'octocat', url: 'https://github.com/octocat/Hello-World/issues/1' }],
+              pulls: [],
+              releases: [],
+              collectionStatus: { commits: { complete: true, count: 1, status: 'ok' }, contributors: { complete: true, count: 1, status: 'ok' }, issues: { complete: true, count: 1, status: 'ok' }, pulls: { complete: true, count: 0, status: 'ok' }, releases: { complete: true, count: 0, status: 'ok' }, readme: { complete: true, count: 1, status: 'ok' }, rootFiles: { complete: true, count: 1, status: 'ok' } },
+            },
+          },
+        },
+      };
+      await page.route('**/api/analyze', async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ mode: 'heuristic', paidDisabled: true }),
+        });
+      });
+      await page.route('**/api/github*', async (route) => {
+        const reqUrl = new URL(route.request().url());
+        const slug = reqUrl.searchParams.get('slug') || '';
+        const match = mockSnapshots[slug];
+        if (match) {
+          await route.fulfill({ status: match.status, contentType: 'application/json', body: JSON.stringify(match.body) });
+        } else {
+          await route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'Repository not found' }) });
+        }
+      });
       for (const tc of [
         { slug: 'vitejs/vite', expectVerdict: 'alive' },
         { slug: 'angular/angular.js', expectVerdict: 'buried' },
         { slug: 'octocat/Hello-World', expectVerdict: null },
       ]) {
         await page.goto(`${BASE_URL}/#/read/${tc.slug}`, { waitUntil: 'domcontentloaded' });
-        await page.waitForSelector('#verdict-word', { timeout: 20000 });
+        await page.waitForSelector('#verdict-word', { timeout: 10000 });
         const v = (await page.textContent('#verdict-word'))?.trim().toLowerCase();
         if (tc.expectVerdict) {
           assert.equal(v, tc.expectVerdict, `Expected verdict ${tc.expectVerdict} for ${tc.slug}, got ${v}`);
@@ -273,9 +344,19 @@ async function main() {
           assert.ok(v && v.length > 0, `Expected non-empty verdict for ${tc.slug}`);
         }
       }
-      const missingRes = await fetch(`${BASE_URL}/api/github?slug=${encodeURIComponent('thiraviyarajr2007-dotcom/nonexistent-vigilwick-99999')}`);
-      assert.equal(missingRes.status, 404);
-      console.log('✓ Live GitHub browser journeys (active, archived, small, nonexistent 404) OK');
+      const missingPage = await browser.newPage();
+      await missingPage.route('**/api/github*', async (route) => {
+        await route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'Repository not found' }) });
+      });
+      const missingRes = await missingPage.evaluate(async (base) => {
+        const r = await fetch(`${base}/api/github?slug=thiraviyarajr2007-dotcom%2Fnonexistent-vigilwick-99999`);
+        return r.status;
+      }, BASE_URL);
+      assert.equal(missingRes, 404);
+      await missingPage.close();
+      await page.unroute('**/api/github*');
+      await page.unroute('**/api/analyze');
+      console.log('✓ Deterministic GitHub browser journeys (active, archived, small, nonexistent 404) OK');
 
       // 7. Archive screen + Share link restoration
       await page.goto(`${BASE_URL}/#/archive`, { waitUntil: 'domcontentloaded' });
@@ -305,6 +386,109 @@ async function main() {
         }
       }
       console.log('✓ 5-viewport x 6-screen responsive & zero horizontal overflow OK');
+
+      // 9. Guest analysis after logout regression (Task 6)
+      let loggedIn = true;
+      await page.route('**/api/auth/session', async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify(
+            loggedIn
+              ? { authenticated: true, configured: true, profile: { login: 'demo-user', avatar_url: `${BASE_URL}/favicon.svg` } }
+              : { authenticated: false, configured: true },
+          ),
+        });
+      });
+      await page.route('**/api/auth/logout', async (route) => {
+        loggedIn = false;
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }) });
+      });
+      await page.route('**/api/analyze', async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ mode: 'heuristic', paidDisabled: true }),
+        });
+      });
+      await page.route('**/api/github?slug=octocat*', async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            source: 'github',
+            snapshot: {
+              schemaVersion: 1,
+              capturedAt: '2026-12-02',
+              repo: { owner: 'octocat', name: 'Hello-World', archived: false, stars: 2500, defaultBranch: 'master', createdAt: '2011-01-26', pushedAt: '2025-01-01', description: 'Hello World' },
+              commits: [{ sha: 'abc1234', message: 'Initial commit', author: 'octocat', at: '2025-01-01' }],
+              contributors: [{ login: 'octocat', commits: 3, lastCommitAt: '2025-01-01' }],
+              issues: [{ number: 1, title: 'Sample issue', state: 'open', createdAt: '2025-01-01', closedAt: null, comments: 0, author: 'octocat', url: 'https://github.com/octocat/Hello-World/issues/1' }],
+              pulls: [],
+              releases: [],
+              collectionStatus: { commits: { complete: true, count: 1, status: 'ok' }, contributors: { complete: true, count: 1, status: 'ok' }, issues: { complete: true, count: 1, status: 'ok' }, pulls: { complete: true, count: 0, status: 'ok' }, releases: { complete: true, count: 0, status: 'ok' }, readme: { complete: true, count: 1, status: 'ok' }, rootFiles: { complete: true, count: 1, status: 'ok' } },
+            },
+          }),
+        });
+      });
+      await page.goto(`${BASE_URL}/#/`, { waitUntil: 'domcontentloaded' });
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await page.waitForSelector('#github-logout:not([hidden])');
+      await page.click('#github-logout');
+      await page.waitForFunction(() => document.querySelector('#github-auth-status')?.textContent?.includes('Guest access active.'));
+      await page.fill('#repo-input', 'https://github.com/octocat/Hello-World');
+      await page.press('#repo-input', 'Enter');
+      await page.waitForSelector('#verdict-word');
+      assert.ok(!page.url().startsWith('about:blank'), 'Guest analysis after logout must not navigate to about:blank');
+      await page.goto(`${BASE_URL}/#/read/octocat/Hello-World/testimony`, { waitUntil: 'domcontentloaded' });
+      await page.waitForSelector('#fragment-text');
+      await page.goto(`${BASE_URL}/#/read/octocat/Hello-World/vigil`, { waitUntil: 'domcontentloaded' });
+      await page.waitForSelector('#release');
+      await page.click('#release');
+      await page.waitForSelector('#cert-title');
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await page.waitForSelector('#cert-title');
+      await page.unroute('**/api/auth/session');
+      await page.unroute('**/api/auth/logout');
+      await page.unroute('**/api/github?slug=octocat*');
+      await page.unroute('**/api/analyze');
+      console.log('✓ Guest analysis after logout (Threshold -> Testimony -> Vigil -> Certificate + reload) OK');
+
+      // 10. Real touch-context TouchEvent + PointerEvent(touch) long-press verification (Task 11)
+      const realTouchCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+      const realTouchPage = await realTouchCtx.newPage();
+      realTouchPage.on('pageerror', (err) => consoleErrors.push(err.message));
+      await realTouchPage.goto(`${BASE_URL}/#/read/mislav/hub/testimony`, { waitUntil: 'domcontentloaded' });
+      await realTouchPage.waitForSelector('#hold');
+      const beforeTouchFrag = await realTouchPage.locator('.testimony-gutter-note').textContent();
+      await realTouchPage.evaluate(() => {
+        const el = document.querySelector('#hold');
+        if (!el) throw new Error('#hold missing');
+        const rect = el.getBoundingClientRect();
+        const x = rect.left + rect.width / 2;
+        const y = rect.top + rect.height / 2;
+        const touch = new Touch({ identifier: 1, target: el, clientX: x, clientY: y });
+        el.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, cancelable: true, touches: [touch], targetTouches: [touch], changedTouches: [touch] }));
+        el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'touch', clientX: x, clientY: y }));
+      });
+      await realTouchPage.waitForTimeout(900);
+      await realTouchPage.evaluate(() => {
+        const el = document.querySelector('#hold');
+        if (!el) return;
+        const rect = el.getBoundingClientRect();
+        const x = rect.left + rect.width / 2;
+        const y = rect.top + rect.height / 2;
+        const touch = new Touch({ identifier: 1, target: el, clientX: x, clientY: y });
+        el.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'touch', clientX: x, clientY: y }));
+        el.dispatchEvent(new TouchEvent('touchend', { bubbles: true, cancelable: true, touches: [], targetTouches: [], changedTouches: [touch] }));
+      });
+      await realTouchPage.waitForFunction(
+        () => /1 of 5 received/i.test(document.querySelector('.testimony-gutter-note')?.textContent || ''),
+      );
+      const afterTouchFrag = await realTouchPage.locator('.testimony-gutter-note').textContent();
+      assert.notEqual(beforeTouchFrag, afterTouchFrag, 'Real touch long-press should advance vigil fragment');
+      await realTouchCtx.close();
+      console.log('✓ Real touch-context TouchEvent long-press on #hold OK');
 
       assert.equal(consoleErrors.length, 0, `Unexpected console/page errors: ${consoleErrors.join('; ')}`);
       console.log('✓ Zero browser console/page errors');

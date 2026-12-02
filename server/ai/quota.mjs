@@ -12,8 +12,26 @@ export function redisQuotaConfigured(env = process.env) {
   );
 }
 
-const ATOMIC_INCR_EXPIRE_LUA =
-  "local c = redis.call('INCR', KEYS[1]); if c == 1 then redis.call('EXPIRE', KEYS[1], tonumber(ARGV[1])) end; return c";
+/**
+ * Single atomic Redis Lua script evaluating BOTH actor and global limits before
+ * committing either counter. Prevents rejected actor requests from consuming
+ * global quota (BUG-001) and sets TTL on first increment.
+ */
+export const ATOMIC_DUAL_QUOTA_LUA = [
+  "local actor = tonumber(redis.call('GET', KEYS[1]) or '0')",
+  'if actor >= tonumber(ARGV[2]) then',
+  "  return {0, 'actor-quota-exceeded', actor, tonumber(redis.call('GET', KEYS[2]) or '0')}",
+  'end',
+  "local global = tonumber(redis.call('GET', KEYS[2]) or '0')",
+  'if global >= tonumber(ARGV[4]) then',
+  "  return {0, 'global-quota-exceeded', actor, global}",
+  'end',
+  "local newActor = redis.call('INCR', KEYS[1])",
+  'if newActor == 1 then redis.call(\'EXPIRE\', KEYS[1], tonumber(ARGV[1])) end',
+  "local newGlobal = redis.call('INCR', KEYS[2])",
+  'if newGlobal == 1 then redis.call(\'EXPIRE\', KEYS[2], tonumber(ARGV[3])) end',
+  "return {1, 'ok', newActor, newGlobal}",
+].join('\n');
 
 async function redisCommand(env, fetchImpl, ...args) {
   const url = env.UPSTASH_REDIS_REST_URL.replace(/\/$/, '');
@@ -33,19 +51,9 @@ async function redisCommand(env, fetchImpl, ...args) {
   return data.result;
 }
 
-async function atomicIncrementWindow(env, fetchImpl, key, ttlSeconds, limit) {
-  const count = Number(
-    await redisCommand(env, fetchImpl, 'EVAL', ATOMIC_INCR_EXPIRE_LUA, 1, key, ttlSeconds),
-  );
-  if (!Number.isFinite(count) || count < 1) {
-    throw new Error('Invalid Redis quota counter');
-  }
-  return { count, allowed: count <= limit };
-}
-
 /**
  * Enforces durable distributed AI request quotas in Upstash Redis under a separate
- * `vw:q:*` namespace using atomic Lua `EVAL` (`INCR` + conditional `EXPIRE`).
+ * `vw:q:*` namespace using a single atomic Lua `EVAL`.
  * Fails safely into deterministic mode if Redis is unconfigured or unreachable.
  */
 export async function checkDistributedAiQuota({
@@ -75,18 +83,39 @@ export async function checkDistributedAiQuota({
   const globalKey = `vw:q:global:d:${dayKey}`;
 
   try {
-    const [actorRes, globalRes] = await Promise.all([
-      atomicIncrementWindow(env, fetchImpl, actorKey, 3600, actorLimit),
-      atomicIncrementWindow(env, fetchImpl, globalKey, 86400, globalLimit),
-    ]);
+    const result = await redisCommand(
+      env,
+      fetchImpl,
+      'EVAL',
+      ATOMIC_DUAL_QUOTA_LUA,
+      2,
+      actorKey,
+      globalKey,
+      3600,
+      actorLimit,
+      86400,
+      globalLimit,
+    );
 
-    if (!actorRes.allowed) {
-      return { allowed: false, reason: 'actor-quota-exceeded', count: actorRes.count, limit: actorLimit };
+    if (!Array.isArray(result) || result.length < 4) {
+      throw new Error('Invalid Redis quota response');
     }
-    if (!globalRes.allowed) {
-      return { allowed: false, reason: 'global-quota-exceeded', count: globalRes.count, limit: globalLimit };
+
+    const [ok, reason, actorCount, globalCount] = result;
+    if (Number(ok) !== 1) {
+      return {
+        allowed: false,
+        reason: String(reason || 'quota-exceeded'),
+        count: reason === 'global-quota-exceeded' ? Number(globalCount) : Number(actorCount),
+        limit: reason === 'global-quota-exceeded' ? globalLimit : actorLimit,
+      };
     }
-    return { allowed: true, actorCount: actorRes.count, globalCount: globalRes.count };
+
+    return {
+      allowed: true,
+      actorCount: Number(actorCount),
+      globalCount: Number(globalCount),
+    };
   } catch {
     // Fail safely into deterministic mode when Redis cannot enforce quotas.
     return { allowed: false, reason: 'quota-unavailable' };

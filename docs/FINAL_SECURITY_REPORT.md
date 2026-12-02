@@ -1,11 +1,19 @@
 # Vigilwick — Final Security Report
 
-- **OAuth & Session Security**: S256 PKCE, random 256-bit `state`, separate `HttpOnly` `vw_flow` cookie, atomic Redis `GETDEL`, empty `scope` enforcement, AES-256-GCM token encryption (`TOKEN_ENCRYPTION_KEY`), HMAC-SHA256 session keys (`SESSION_SECRET`), `HttpOnly`/`SameSite=Lax`/`Secure` (HTTPS) cookies, session rotation on login, origin + `X-Vigilwick-Action: 1` CSRF guard, and GitHub token revocation on disconnect.
-- **Private Repository Prevention**: `server/index.mjs` rejects `repo.private === true` with HTTP 404 before collecting commits/issues/README.
-- **AI Security & Distributed Cost Control**:
-  - `/api/analyze` accepts only `{ slug }`, fetches canonical public evidence server-side, and recomputes reading/heuristic via `server/core-bundle.mjs`.
-  - `AI_PAID_ENABLED` defaults to `false`; when enabled, `server/ai/quota.mjs` enforces single-round-trip **atomic Upstash Redis Lua `EVAL` (`INCR` + conditional `EXPIRE`)** quotas (`vw:q:user:*`, `vw:q:guest:*`, `vw:q:global:*`) and fails safely into deterministic mode if Redis is unavailable.
-  - OpenAI `insufficient_quota` / `credit_balance_exhausted` responses are classified as non-transient `BILLING_ERROR` (skipped without retries; circuit breaker opened).
-  - Guest IP extraction prioritizes Vercel-trusted headers (`x-vercel-forwarded-for`, `x-real-ip`, `socket.remoteAddress`) over raw `x-forwarded-for`.
-  - Untrusted GitHub text is HTML-escaped (`html.ts`), control-char stripped (`sanitizeText`), and delimited in `<UNTRUSTED_REPO_EVIDENCE>`. `validateAndMergeAnalysis` rejects fabricated URLs or file paths.
-- **Dependency & Bundle Audit**: `npm audit` reported **0 vulnerabilities**; `failover.test.ts` verifies no AI/GitHub secrets appear in `dist/assets/`.
+## Security Architecture
+
+- **GitHub OAuth:** Authorization Code flow with S256 PKCE, CSRF-protected state cookies, and `X-Vigilwick-Action: 1` header enforcement on state-changing auth POST endpoints (`/api/auth/logout`, `/api/auth/disconnect`).
+- **Session & Token Isolation:** Upstash Redis-backed encrypted sessions (`SESSION_SECRET`, `TOKEN_ENCRYPTION_KEY`); OAuth tokens never leave the server or appear in client bundles (`dist/assets/`).
+- **Public-Only Repository Scope:** Server-side GitHub proxy enforces canonical public `owner/name` slug validation (`400` on malformed/extra fields) and rejects private repositories.
+- **Atomic Distributed AI Quotas:** `server/ai/quota.mjs` uses a single atomic dual-key Lua `EVAL` script (`ATOMIC_DUAL_QUOTA_LUA`) checking both actor (`vw:q:user:*` / `vw:q:guest:*`, `3600s` TTL) and global (`vw:q:global:d:*`, `86400s` TTL) limits before committing either `INCR`. Fails closed into deterministic heuristic mode (`quota-unavailable`) if Redis is unconfigured or unreachable.
+- **Safety Refusals & Citation Integrity:** `server/ai/router.mjs` never fails over across providers on safety refusals, and `server/ai/schema.mjs` rejects fabricated citations or invalid schemas.
+
+## Security Checks
+
+- `npm audit --audit-level=moderate`: **0 vulnerabilities**.
+- `git diff --check`: **0 whitespace/conflict issues**.
+- Secret scan: No API keys, OAuth secrets, Redis tokens, or session cookies exist in source files, `dist/` bundles, or documentation.
+
+## Credential Rotation Advisory
+
+Previously shared OAuth (`GITHUB_CLIENT_SECRET`), Redis (`UPSTASH_REDIS_REST_TOKEN`), session/encryption (`SESSION_SECRET`, `TOKEN_ENCRYPTION_KEY`), and AI provider keys should be rotated by the owner in Vercel Production when convenient. Rotating `SESSION_SECRET` / `TOKEN_ENCRYPTION_KEY` invalidates active OAuth sessions (users simply re-authenticate via GitHub).
