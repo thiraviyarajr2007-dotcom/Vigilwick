@@ -27,7 +27,7 @@ function sleep(ms, signal) {
   });
 }
 
-export function createAiRouter({ env = process.env, fetchImpl = fetch, cache } = {}) {
+export function createAiRouter({ env = process.env, fetchImpl = null, cache } = {}) {
   const requestTimeoutMs = Math.max(1000, Number(env.AI_REQUEST_TIMEOUT_MS || 8000));
   const totalTimeoutMs = Math.max(requestTimeoutMs, Number(env.AI_TOTAL_TIMEOUT_MS || 16000));
   const maxRetries = Math.min(3, Math.max(0, Number(env.AI_MAX_RETRIES ?? 1)));
@@ -91,7 +91,7 @@ export function createAiRouter({ env = process.env, fetchImpl = fetch, cache } =
     };
   }
 
-  async function analyze({ snapshot, reading, heuristic, outerSignal }) {
+  async function analyze({ snapshot, reading, heuristic, outerSignal, onProviderAttempt }) {
     const slug = `${snapshot.repo.owner}/${snapshot.repo.name}`;
     const snapshotId = computeSnapshotId(snapshot);
     const cacheKey = analysisCache.buildKey({
@@ -106,8 +106,25 @@ export function createAiRouter({ env = process.env, fetchImpl = fetch, cache } =
     }
 
     if (analysisCache.inflight.has(cacheKey)) {
-      return analysisCache.inflight.get(cacheKey);
+      const entry = analysisCache.inflight.get(cacheKey);
+      entry.waiters += 1;
+      try {
+        if (!outerSignal) return await entry.promise;
+        return await Promise.race([
+          entry.promise,
+          new Promise((_, reject) => {
+            if (outerSignal.aborted) return reject(new Error('Aborted'));
+            outerSignal.addEventListener('abort', () => reject(new Error('Aborted')), { once: true });
+          }),
+        ]);
+      } finally {
+        entry.waiters -= 1;
+        if (entry.waiters <= 0) entry.sharedController.abort();
+      }
     }
+
+    const sharedController = new AbortController();
+    const entry = { waiters: 1, sharedController, promise: null };
 
     const work = (async () => {
       const configured = providers.filter((p) => p.isConfigured());
@@ -121,21 +138,29 @@ export function createAiRouter({ env = process.env, fetchImpl = fetch, cache } =
       const prompt = buildEvidencePrompt(snapshot, reading, heuristic);
 
       for (const provider of configured) {
-        if (outerSignal?.aborted) break;
+        if (sharedController.signal.aborted) break;
         if (Date.now() >= deadlineAt) break;
         if (isCircuitOpen(provider.name)) continue;
 
         let attempt = 0;
         while (attempt <= maxRetries) {
           const remainingMs = deadlineAt - Date.now();
-          if (remainingMs <= 150 || outerSignal?.aborted) break;
+          if (remainingMs <= 150 || sharedController.signal.aborted) break;
 
           const controller = new AbortController();
-          const onOuterAbort = () => controller.abort();
-          outerSignal?.addEventListener('abort', onOuterAbort, { once: true });
+          const onSharedAbort = () => controller.abort();
+          sharedController.signal.addEventListener('abort', onSharedAbort, { once: true });
           const timer = setTimeout(() => controller.abort(), Math.min(requestTimeoutMs, remainingMs));
 
           try {
+            if (typeof onProviderAttempt === 'function') {
+              const allowed = await onProviderAttempt(provider.name, attempt);
+              if (!allowed) {
+                const fallback = deterministicResult(snapshot, heuristic);
+                analysisCache.set(cacheKey, fallback);
+                return fallback;
+              }
+            }
             const rawResult = await provider.generate({ prompt, signal: controller.signal });
             const validated = validateAndMergeAnalysis({
               parsed: rawResult.parsed,
@@ -162,7 +187,7 @@ export function createAiRouter({ env = process.env, fetchImpl = fetch, cache } =
               attempt += 1;
               if (waitMs > 0) {
                 try {
-                  await sleep(waitMs, outerSignal);
+                  await sleep(waitMs, sharedController.signal);
                 } catch {
                   break;
                 }
@@ -174,7 +199,7 @@ export function createAiRouter({ env = process.env, fetchImpl = fetch, cache } =
             break;
           } finally {
             clearTimeout(timer);
-            outerSignal?.removeEventListener('abort', onOuterAbort);
+            sharedController.signal.removeEventListener('abort', onSharedAbort);
           }
         }
       }
@@ -186,8 +211,22 @@ export function createAiRouter({ env = process.env, fetchImpl = fetch, cache } =
       analysisCache.inflight.delete(cacheKey);
     });
 
-    analysisCache.inflight.set(cacheKey, work);
-    return work;
+    entry.promise = work;
+    analysisCache.inflight.set(cacheKey, entry);
+
+    try {
+      if (!outerSignal) return await work;
+      return await Promise.race([
+        work,
+        new Promise((_, reject) => {
+          if (outerSignal.aborted) return reject(new Error('Aborted'));
+          outerSignal.addEventListener('abort', () => reject(new Error('Aborted')), { once: true });
+        }),
+      ]);
+    } finally {
+      entry.waiters -= 1;
+      if (entry.waiters <= 0) sharedController.abort();
+    }
   }
 
   function status() {

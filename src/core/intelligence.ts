@@ -161,7 +161,8 @@ export function assessCoverage(s: RepoSnapshot): EvidenceCoverage {
     available.length >= 5 ? 'sufficient' : available.length >= 3 ? 'partial' : 'insufficient';
 
   if (s.commits.length >= 100 || s.issues.length >= 100 || s.pulls.length >= 100) {
-    limitations.push('Bounded to the latest 100 items per endpoint; older history is not inspected.');
+    const cap = s.commits.length >= 200 || s.issues.length >= 200 || s.pulls.length >= 200 ? 200 : 100;
+    limitations.push(`Bounded to the latest ${cap} items per endpoint; older history is not inspected.`);
   }
   if (!s.readmeExcerpt) {
     limitations.push('README content was not present in this snapshot; deprecation notices in prose may be unseen.');

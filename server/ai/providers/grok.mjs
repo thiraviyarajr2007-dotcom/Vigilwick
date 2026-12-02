@@ -1,7 +1,7 @@
 import { classifyHttpError, ProviderError } from '../errors.mjs';
 import { ANALYSIS_JSON_SCHEMA } from '../schema.mjs';
 
-export function createGrokProvider(env = process.env, fetchImpl = fetch) {
+export function createGrokProvider(env = process.env, fetchImpl = null) {
   const name = 'grok';
   const defaultModel = 'grok-3-mini';
 
@@ -21,7 +21,7 @@ export function createGrokProvider(env = process.env, fetchImpl = fetch) {
       const model = this.model();
       let res;
       try {
-        res = await fetchImpl('https://api.x.ai/v1/chat/completions', {
+        res = await (fetchImpl || globalThis.fetch)('https://api.x.ai/v1/chat/completions', {
           method: 'POST',
           signal,
           headers: {

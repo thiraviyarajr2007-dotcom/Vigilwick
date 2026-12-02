@@ -730,6 +730,7 @@ main {
 
 .reading-wrap {
   padding: var(--gutter);
+  overflow-x: clip;
 }
 
 .folio {
@@ -768,6 +769,10 @@ main {
   grid-template-columns: 1fr;
 }
 
+.folio-body > * {
+  min-width: 0;
+}
+
 .folio-main {
   padding: var(--gutter);
   border-bottom: 1px solid var(--wick);
@@ -800,10 +805,11 @@ main {
 .verdict {
   font-family: var(--serif);
   font-weight: 400;
-  font-size: clamp(52px, 8vw, 76px);
+  font-size: clamp(2.5rem, 11vw, 4.75rem);
   line-height: 0.95;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+  overflow-wrap: anywhere;
   color: var(--tallow);
 }
 
@@ -1005,6 +1011,7 @@ main {
 
 .matches {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-end;
   gap: 8px;
 }
@@ -2572,3 +2579,39 @@ table.register {
     color: #111 !important;
   }
 }
+
+/* GitHub account controls inherit the threshold's existing type and palette. */
+.github-connect {
+  width: 100%;
+  max-width: 576px;
+  margin: 0 0 2rem;
+  padding: 1rem 1.15rem;
+  border: 1px solid var(--wick);
+  background: var(--cellar);
+  text-align: left;
+}
+.github-connect #github-auth-status {
+  margin-top: 0.35rem;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--tallow);
+}
+.github-connect .hint {
+  margin-top: 0.25rem;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  color: var(--bone);
+}
+.github-connect .note {
+  margin-top: 0.65rem;
+  font-family: var(--body);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: rgba(166, 172, 162, 0.78);
+}
+.github-connect-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-top: .75rem; }
+.github-connect [hidden] { display: none !important; }
+.github-connect img { border-radius: 50%; vertical-align: middle; margin-right: .5rem; }
+.github-connect :is(a, button):focus-visible { outline: 1px solid var(--flame); outline-offset: 3px; }
+.github-connect :is(a, button):active { transform: scale(.975); }
+@media (prefers-reduced-motion: reduce) { .github-connect :is(a, button):active { transform: none; } }

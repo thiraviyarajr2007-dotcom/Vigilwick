@@ -30,7 +30,7 @@ export function causeFor(m: Metrics): CauseVerdict {
   if (m.daysSincePush >= 365) {
     return {
       cause: 'silent-abandonment',
-      evidence: `no commit in ${m.daysSincePush} days, with ${m.openIssues} issues still open`,
+      evidence: `no repository push in ${m.daysSincePush} days, with ${m.openIssues} sampled issues still open`,
     };
   }
 

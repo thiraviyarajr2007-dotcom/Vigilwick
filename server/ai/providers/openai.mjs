@@ -1,7 +1,7 @@
 import { classifyHttpError, ProviderError } from '../errors.mjs';
 import { ANALYSIS_JSON_SCHEMA } from '../schema.mjs';
 
-export function createOpenAiProvider(env = process.env, fetchImpl = fetch) {
+export function createOpenAiProvider(env = process.env, fetchImpl = null) {
   const name = 'openai';
   const defaultModel = 'gpt-4o-mini';
 
@@ -21,7 +21,7 @@ export function createOpenAiProvider(env = process.env, fetchImpl = fetch) {
       const model = this.model();
       let res;
       try {
-        res = await fetchImpl('https://api.openai.com/v1/chat/completions', {
+        res = await (fetchImpl || globalThis.fetch)('https://api.openai.com/v1/chat/completions', {
           method: 'POST',
           signal,
           headers: {
@@ -58,6 +58,19 @@ export function createOpenAiProvider(env = process.env, fetchImpl = fetch) {
       }
 
       if (!res.ok) {
+        let errBody = null;
+        try {
+          errBody = await res.json();
+        } catch {
+          // Ignore non-JSON error body
+        }
+        const errCode = errBody?.error?.code || errBody?.error?.type || '';
+        if (errCode === 'insufficient_quota' || errCode === 'credit_balance_exhausted') {
+          throw new ProviderError(name, 'BILLING_ERROR', `${name} billing/quota exhausted`, {
+            transient: false,
+            status: res.status,
+          });
+        }
         throw classifyHttpError(name, res.status, res.headers?.get?.('retry-after') ?? null);
       }
 

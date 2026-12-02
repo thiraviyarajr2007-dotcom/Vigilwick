@@ -1,0 +1,13 @@
+# Vigilwick — Final Integration Progress
+
+| Task ID | Description | Status | Files Affected | Tests Executed | Evidence | Remaining Blocker |
+| --- | --- | --- | --- | --- | --- | --- |
+| T-01 / F-01 | Unified Vercel handler & `/api/*` routing | VERIFIED_LOCAL | `server/index.mjs`, `api/index.mjs`, `vercel.json`, `package.json` | `npm run build`, `npm run test:e2e` | `/api/health` HTTP 200 | Authorized Vercel deploy |
+| T-02 / F-01 | Proxy error classification & Retry UI | VERIFIED_LOCAL | `src/io/github.ts`, `src/ui/app.ts`, `src/io/__tests__/github.test.ts` | `github.test.ts` (6 tests) | HTML 404 fall-through, JSON 404 preserved | Live Vercel route test |
+| T-03 | GitHub OAuth + Redis sessions | VERIFIED_LOCAL | `server/auth.mjs`, `server/github-client.mjs`, `src/ui/screens/threshold.ts`, `src/ui/theme.css` | `auth.test.ts` (4 tests), `verify.mjs` | S256 PKCE, AES-256-GCM, CSRF 403, `?auth=denied` | GitHub OAuth App & Upstash Redis credentials |
+| T-04 / F-02 | Distinct latest commit vs push recency | VERIFIED_LOCAL | `src/core/metrics.ts`, `src/core/testimony.ts`, `src/core/vitality.ts`, `src/ui/format.ts` | `recency.test.ts` (3 tests), `reading.test.ts` (35 tests) | Sorted valid commit dates `<= capturedAt` | None |
+| T-05 / F-06 | Bounded pagination & collection completeness | VERIFIED_LOCAL | `server/index.mjs`, `src/core/types.ts`, `src/core/intelligence.ts`, `src/ui/screens/reading.ts` | `npm test` (106 tests) | `collectionStatus` (`ok`/`failed`/`truncated`), `(sample)` & `unknown` | None |
+| T-06 / F-05 | Server-derived `/api/analyze` & Redis AI quotas | VERIFIED_LOCAL | `server/ai/quota.mjs`, `server/index.mjs`, `src/io/ai.ts`, `server/__tests__/quota.test.ts` | `quota.test.ts` (7 tests) | Slug-only POST, `AI_PAID_ENABLED`, fail-safe Redis `INCR`/`EXPIRE` | Upstash Redis + `AI_PAID_ENABLED` owner opt-in |
+| T-07 | Multi-provider AI failover | VERIFIED_LOCAL | `server/ai/router.mjs`, `server/ai/providers/*.mjs` | `failover.test.ts` (15 tests), `npm run smoke` | Gemini `gemini-3.5-flash-lite` live PASS; OpenAI 429; Grok unconfigured | OpenAI billing credits & `XAI_API_KEY` |
+| T-08 / F-03 / F-04 | Archive wording & reading link sharing | VERIFIED_LOCAL | `src/ui/screens/archive.ts`, `src/ui/screens/certificate.ts` | `verify.mjs` | Held vs live wording, `Copy reading link`, 3-file ZIP | Live browser clipboard check on deployed URL |
+| T-09..T-11 / F-07 | 5-viewport Playwright E2E & security audit | VERIFIED_LOCAL | `e2e/verify.mjs`, `docs/evidence/screenshots/*.png` | `npm run test:e2e`, `npm audit`, `git diff --check` | 11 E2E checks, 5 viewports, 0 vulnerabilities | Live production verification after deploy |

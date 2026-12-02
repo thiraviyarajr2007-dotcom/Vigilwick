@@ -29,6 +29,19 @@ export function threshold(failed?: string): Screen {
         <span class="overline">Mortuary Register of Abandoned Repositories</span>
         <h1 class="display">Summon the record for autopsy.</h1>
 
+        <section class="github-connect" aria-label="GitHub account">
+          <p class="sub">GitHub connection</p>
+          <div id="github-auth-status" role="status" aria-live="polite">Checking connection…</div>
+          <div id="github-rate-status" class="hint"></div>
+          <div class="github-connect-actions">
+            <a class="btn" id="github-login" href="/api/auth/github" hidden>Continue with GitHub</a>
+            <button class="btn-quiet" id="github-guest" type="button" hidden>Continue as Guest</button>
+            <button class="btn-quiet" id="github-logout" type="button" hidden>Sign out</button>
+            <button class="btn-quiet" id="github-disconnect" type="button" hidden>Disconnect GitHub</button>
+          </div>
+          <p class="note">Connect for a higher GitHub API allowance. Public repository readings remain available as a guest. Vigilwick requests public information only.</p>
+        </section>
+
         <form class="inquiry" id="inquiry" novalidate>
           <div class="field-label">
             <label for="repo-input">Repository coordinates</label>
@@ -116,6 +129,71 @@ export function threshold(failed?: string): Screen {
       const clearBtn = root.querySelector<HTMLButtonElement>('#clear-history');
       const recentBlock = root.querySelector<HTMLElement>('#recent-history');
       if (!form || !input) return;
+
+      const authStatus = root.querySelector<HTMLElement>('#github-auth-status');
+      const rateStatus = root.querySelector<HTMLElement>('#github-rate-status');
+      const login = root.querySelector<HTMLAnchorElement>('#github-login');
+      const guest = root.querySelector<HTMLButtonElement>('#github-guest');
+      const logout = root.querySelector<HTMLButtonElement>('#github-logout');
+      const disconnect = root.querySelector<HTMLButtonElement>('#github-disconnect');
+      const show = (element: HTMLElement | null, visible: boolean): void => { if (element) element.hidden = !visible; };
+
+      const params = new URLSearchParams(window.location.search);
+      const authNotice = params.get('auth');
+      if (authNotice && typeof window.history?.replaceState === 'function') {
+        const cleanUrl = `${window.location.pathname}${window.location.hash}`;
+        window.history.replaceState(null, '', cleanUrl);
+      }
+
+      const loadAuth = async (): Promise<void> => {
+        try {
+          const response = await fetch('/api/auth/session', { cache: 'no-store' });
+          if (!response.ok) throw new Error('Unavailable');
+          const state = await response.json() as { authenticated: boolean; configured: boolean; profile?: { login: string; avatar_url: string }; reauthenticate?: boolean };
+          if (authStatus) {
+            authStatus.textContent = '';
+            if (state.authenticated && state.profile) {
+              const avatar = document.createElement('img');
+              avatar.src = state.profile.avatar_url;
+              avatar.alt = '';
+              avatar.width = 28; avatar.height = 28;
+              authStatus.append(avatar, document.createTextNode(` @${state.profile.login} · Connected`));
+            } else if (authNotice === 'denied') {
+              authStatus.textContent = 'GitHub authorization was cancelled. Guest access remains active.';
+            } else if (!state.configured) {
+              authStatus.textContent = 'Guest access active · GitHub OAuth not configured on this server.';
+            } else {
+              authStatus.textContent = state.reauthenticate ? 'GitHub session expired. Connect again.' : 'Guest access active.';
+            }
+          }
+          show(login, !state.authenticated && state.configured);
+          show(guest, !state.authenticated);
+          show(logout, state.authenticated);
+          show(disconnect, state.authenticated);
+          if (state.authenticated || state.configured) {
+            const rateResponse = await fetch('/api/github/rate-limit', { cache: 'no-store' });
+            if (rateResponse.ok) {
+              const rate = await rateResponse.json() as { remaining?: number; limit?: number; resetAt?: string };
+              if (rateStatus) rateStatus.textContent = Number.isFinite(rate.remaining) ? `GitHub API: ${rate.remaining} of ${rate.limit} requests remaining. Resets ${new Date(rate.resetAt || '').toLocaleString()}.` : '';
+            }
+          }
+        } catch {
+          if (authStatus) authStatus.textContent = 'Guest access active. GitHub connection is unavailable here.';
+          show(guest, true);
+        }
+      };
+      void loadAuth();
+      guest?.addEventListener('click', () => { if (authStatus) authStatus.textContent = 'Guest access active.'; input.focus(); });
+      const act = async (path: string): Promise<void> => {
+        if (authStatus) authStatus.textContent = 'Updating GitHub connection…';
+        try {
+          const response = await fetch(path, { method: 'POST', headers: { 'X-Vigilwick-Action': '1' }, credentials: 'same-origin' });
+          if (!response.ok) throw new Error('Could not update GitHub connection. Try again.');
+          await loadAuth();
+        } catch (error) { if (authStatus) authStatus.textContent = error instanceof Error ? error.message : 'Request failed'; }
+      };
+      logout?.addEventListener('click', () => void act('/api/auth/logout'));
+      disconnect?.addEventListener('click', () => void act('/api/auth/disconnect'));
 
       let submitting = false;
 

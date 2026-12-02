@@ -1,9 +1,9 @@
 import { classifyHttpError, ProviderError } from '../errors.mjs';
 import { GEMINI_RESPONSE_SCHEMA } from '../schema.mjs';
 
-export function createGeminiProvider(env = process.env, fetchImpl = fetch) {
+export function createGeminiProvider(env = process.env, fetchImpl = null) {
   const name = 'gemini';
-  const defaultModel = 'gemini-2.5-flash';
+  const defaultModel = 'gemini-3.5-flash-lite';
 
   return {
     name,
@@ -23,7 +23,7 @@ export function createGeminiProvider(env = process.env, fetchImpl = fetch) {
 
       let res;
       try {
-        res = await fetchImpl(url, {
+        res = await (fetchImpl || globalThis.fetch)(url, {
           method: 'POST',
           signal,
           headers: {

@@ -3,7 +3,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createAiRouter } from './ai/router.mjs';
+import { checkDistributedAiQuota, redisQuotaConfigured } from './ai/quota.mjs';
 import { sanitizeText } from './ai/schema.mjs';
+import { configured, login, complete, session, clear, sameOrigin, invalidate } from './auth.mjs';
+import { analyzeRepository, computeReading } from './core-bundle.mjs';
+import { createGithubClient, rateFor } from './github-client.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT_DIR = path.resolve(__dirname, '..');
@@ -25,10 +29,7 @@ function loadLocalEnv() {
 loadLocalEnv();
 
 const PORT = Number(process.env.PORT || 8787);
-const GITHUB_API = 'https://api.github.com';
-const CACHE_TTL_MS = 5 * 60 * 1000;
-const REQUEST_TIMEOUT_MS = 9000;
-
+const CACHE_TTL_MS = 2 * 60 * 1000;
 const githubCache = new Map();
 const inflightGithub = new Map();
 const rateWindow = new Map(); // ip -> { count, resetAt }
@@ -74,50 +75,8 @@ function readBody(req, maxBytes = 131072) {
   });
 }
 
-async function ghFetch(endpoint, accept = 'application/vnd.github+json') {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-  const headers = {
-    Accept: accept,
-    'User-Agent': 'Vigilwick-Archive/1.0',
-  };
-  if (process.env.GITHUB_TOKEN) {
-    headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
-  }
-  try {
-    const res = await fetch(`${GITHUB_API}${endpoint}`, { signal: controller.signal, headers });
-    if (res.status === 403 || res.status === 429) {
-      if (res.headers.get('x-ratelimit-remaining') === '0') {
-        const err = new Error('GitHub API rate limit exceeded');
-        err.statusCode = 429;
-        throw err;
-      }
-      const err = new Error('GitHub refused the request');
-      err.statusCode = 403;
-      throw err;
-    }
-    if (res.status === 404) {
-      const err = new Error('Repository not found');
-      err.statusCode = 404;
-      throw err;
-    }
-    if (!res.ok) {
-      const err = new Error(`GitHub answered ${res.status}`);
-      err.statusCode = res.status;
-      throw err;
-    }
-    const contentType = res.headers.get('content-type') || '';
-    if (contentType.includes('application/json')) {
-      return await res.json();
-    }
-    return await res.text();
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-async function fetchRepoSnapshot(owner, name) {
-  const key = `${owner}/${name}`.toLowerCase();
+async function fetchRepoSnapshot(owner, name, client) {
+  const key = `${client.rateKey}:${owner}/${name}`.toLowerCase();
   const cached = githubCache.get(key);
   if (cached && Date.now() - cached.at < CACHE_TTL_MS) {
     return cached.snapshot;
@@ -127,17 +86,58 @@ async function fetchRepoSnapshot(owner, name) {
   }
 
   const work = (async () => {
+    const ghFetch = client.request;
     const base = `/repos/${owner}/${name}`;
-    const [repo, commits, contributors, issues, pulls, releases, readmeRaw, contentsRaw] = await Promise.all([
-      ghFetch(base),
-      ghFetch(`${base}/commits?per_page=100`),
-      ghFetch(`${base}/contributors?per_page=100`).catch(() => []),
-      ghFetch(`${base}/issues?state=all&per_page=100&sort=created&direction=desc`).catch(() => []),
-      ghFetch(`${base}/pulls?state=all&per_page=100&sort=created&direction=desc`).catch(() => []),
-      ghFetch(`${base}/releases?per_page=5`).catch(() => []),
-      ghFetch(`${base}/readme`, 'application/vnd.github.raw+json').catch(() => ''),
-      ghFetch(`${base}/contents`).catch(() => []),
-    ]);
+    const repo = await ghFetch(base);
+    if (repo.private) { const err = new Error('Repository not found'); err.statusCode = 404; throw err; }
+    const optional = async (endpoint, accept) => {
+      try {
+        return { data: await ghFetch(endpoint, accept), failed: false };
+      } catch (error) {
+        if (error.statusCode === 404) return { data: [], failed: false };
+        return { data: null, failed: true };
+      }
+    };
+    // Three concurrent GitHub requests at a time; cap history at two pages (200 items) per collection.
+    const paged = async (endpoint) => {
+      const first = await optional(`${endpoint}&page=1`);
+      if (first.failed) return { data: [], failed: true };
+      if (!Array.isArray(first.data) || first.data.length < 100) {
+        return { data: Array.isArray(first.data) ? first.data : [], failed: false };
+      }
+      const second = await optional(`${endpoint}&page=2`);
+      if (second.failed) {
+        return { data: first.data, failed: true };
+      }
+      return { data: first.data.concat(Array.isArray(second.data) ? second.data : []), failed: false };
+    };
+    const jobs = [
+      () => paged(`${base}/commits?per_page=100`),
+      () => paged(`${base}/contributors?per_page=100`),
+      () => paged(`${base}/issues?state=all&per_page=100&sort=created&direction=desc`),
+      () => paged(`${base}/pulls?state=all&per_page=100&sort=created&direction=desc`),
+      () => optional(`${base}/releases?per_page=5`),
+      () => optional(`${base}/readme`, 'application/vnd.github.raw+json'),
+      () => optional(`${base}/contents`),
+    ];
+    const results = [];
+    for (let i = 0; i < jobs.length; i += 3) results.push(...await Promise.all(jobs.slice(i, i + 3).map(job => job())));
+    const [
+      commitsResult,
+      contributorsResult,
+      issuesResult,
+      pullsResult,
+      releasesResult,
+      readmeResult,
+      contentsResult,
+    ] = results;
+    const commits = commitsResult.data || [];
+    const contributors = contributorsResult.data || [];
+    const issues = issuesResult.data || [];
+    const pulls = pullsResult.data || [];
+    const releases = releasesResult.data || [];
+    const readmeRaw = readmeResult.data || '';
+    const contentsRaw = contentsResult.data || [];
 
     const day = (iso) => (typeof iso === 'string' ? iso.slice(0, 10) : '');
     const now = new Date();
@@ -220,6 +220,24 @@ async function fetchRepoSnapshot(owner, name) {
       readmeExcerpt: typeof readmeRaw === 'string' ? sanitizeText(readmeRaw, 2000) : '',
       rootFiles,
       evidenceFreshness: new Date().toISOString(),
+      collectionStatus: Object.fromEntries(
+        [
+          ['commits', commits, commitsResult.failed, 200],
+          ['contributors', contributors, contributorsResult.failed, 200],
+          ['issues', issues, issuesResult.failed, 200],
+          ['pulls', pulls, pullsResult.failed, 200],
+          ['releases', releases, releasesResult.failed, 5],
+          ['readme', readmeRaw, readmeResult.failed, 0],
+          ['rootFiles', contentsRaw, contentsResult.failed, 0],
+        ].map(([colKey, value, failed, limit]) => {
+          const count = Array.isArray(value) ? value.length : value ? 1 : 0;
+          const truncated = limit > 0 && count >= limit;
+          return [
+            colKey,
+            { count, complete: !failed && !truncated, status: failed ? 'failed' : truncated ? 'truncated' : 'ok' },
+          ];
+        }),
+      ),
     };
 
     githubCache.set(key, { at: Date.now(), snapshot });
@@ -240,20 +258,63 @@ const MIME = {
   '.json': 'application/json; charset=utf-8',
 };
 
-const server = http.createServer(async (req, res) => {
+export async function handler(req, res) {
   const url = new URL(req.url || '/', `http://localhost:${PORT}`);
-  const clientIp = req.socket?.remoteAddress || 'unknown';
+  const clientIp = String(
+    req.headers['x-vercel-forwarded-for'] ||
+      req.headers['x-real-ip'] ||
+      req.socket?.remoteAddress ||
+      (req.headers['x-forwarded-for'] || '').split(',')[0] ||
+      'unknown',
+  ).trim();
 
   if (url.pathname.startsWith('/api/') && !allowRate(clientIp)) {
     return json(res, 429, { error: 'Rate limit exceeded. Please wait a moment.' });
+  }
+
+  if (url.pathname.startsWith('/api/auth/') || url.pathname === '/api/github/rate-limit') {
+    try {
+      if (req.method === 'GET' && url.pathname === '/api/auth/github') return await login(res);
+      if (req.method === 'GET' && url.pathname === '/api/auth/github/callback') return await complete(req, res, url.searchParams);
+      if (req.method === 'GET' && url.pathname === '/api/auth/session') {
+        const active = await session(req);
+        if (!active) return json(res, 200, { authenticated: false, configured: configured() });
+        if (active.record.tokenExpires && active.record.tokenExpires <= Date.now()) {
+          await invalidate(req, res);
+          return json(res, 200, { authenticated: false, configured: true, reauthenticate: true });
+        }
+        return json(res, 200, { authenticated: true, profile: active.record.profile });
+      }
+      if (req.method === 'POST' && (url.pathname === '/api/auth/logout' || url.pathname === '/api/auth/disconnect')) {
+        if (!sameOrigin(req) || req.headers['x-vigilwick-action'] !== '1') return json(res, 403, { error: 'Invalid request origin' });
+        await clear(req, res, url.pathname.endsWith('/disconnect'));
+        return json(res, 200, { authenticated: false });
+      }
+      if (req.method === 'GET' && url.pathname === '/api/github/rate-limit') {
+        const active = await session(req);
+        if (active?.record.tokenExpires && active.record.tokenExpires <= Date.now()) {
+          await invalidate(req, res); return json(res, 401, { error: 'Reconnect GitHub' });
+        }
+        const client = createGithubClient(active?.token, active ? `user:${active.record.profile.id}` : 'guest');
+        const data = await client.request('/rate_limit');
+        return json(res, 200, { ...rateFor(client.rateKey), resources: data.resources, authenticated: Boolean(active) });
+      }
+      return json(res, 405, { error: 'Method not allowed' });
+    } catch (error) {
+      if (error.statusCode === 401) { await invalidate(req, res); return json(res, 401, { error: 'Reconnect GitHub' }); }
+      return json(res, error.message === 'GitHub sign-in is not configured' ? 503 : 502, { error: error.message === 'GitHub sign-in is not configured' ? error.message : 'Authentication request failed. Please retry.' });
+    }
   }
 
   if (req.method === 'GET' && url.pathname === '/api/health') {
     return json(res, 200, {
       ok: true,
       githubAuthenticated: Boolean(process.env.GITHUB_TOKEN),
+      oauthConfigured: configured(),
       ai: {
         ...aiRouter.status(),
+        paidEnabled: process.env.AI_PAID_ENABLED === 'true',
+        distributedQuotaConfigured: redisQuotaConfigured(process.env),
         liveConnectivityChecked: false,
         note: 'Provider configuration status only; run `npm run smoke` locally to test live connectivity.',
       },
@@ -266,36 +327,84 @@ const server = http.createServer(async (req, res) => {
     if (!match) return json(res, 400, { error: 'Invalid repository slug' });
 
     try {
-      const snapshot = await fetchRepoSnapshot(match[1], match[2]);
+      const active = await session(req);
+      if (active?.record.tokenExpires && active.record.tokenExpires <= Date.now()) { await invalidate(req, res); return json(res, 401, { error: 'Reconnect GitHub' }); }
+      const client = createGithubClient(active?.token, active ? `user:${active.record.profile.id}` : 'guest');
+      const snapshot = await fetchRepoSnapshot(match[1], match[2], client);
       return json(res, 200, { snapshot, source: 'github' });
     } catch (error) {
       const status = error?.statusCode || 502;
-      return json(res, status, { error: error?.message || 'GitHub request failed' });
+      if (status === 401) await invalidate(req, res);
+      return json(res, status, { error: status === 401 ? 'Reconnect GitHub' : error?.message || 'GitHub request failed' });
     }
   }
 
   if (req.method === 'POST' && url.pathname === '/api/analyze') {
     const abortController = new AbortController();
-    req.on('close', () => {
-      if (!res.writableEnded) abortController.abort();
-    });
+    const onResClose = () => {
+      if (!res.writableFinished) abortController.abort();
+    };
+    res.on?.('close', onResClose);
 
     try {
       const raw = await readBody(req);
       const body = JSON.parse(raw);
-      const { snapshot, reading, heuristic } = body || {};
-      if (!snapshot?.repo?.owner || !snapshot?.repo?.name || !reading || !heuristic) {
-        return json(res, 400, { error: 'Missing snapshot, reading, or heuristic payload' });
+      const slug = body?.slug;
+      const match = typeof slug === 'string' && /^([A-Za-z0-9][A-Za-z0-9-]{0,38})\/([A-Za-z0-9._-]{1,100})$/.exec(slug);
+      if (!match || Object.keys(body).some((key) => key !== 'slug')) {
+        return json(res, 400, { error: 'Expected a canonical public repository slug' });
       }
+
+      const active = await session(req);
+      if (active?.record.tokenExpires && active.record.tokenExpires <= Date.now()) {
+        await invalidate(req, res);
+        return json(res, 401, { error: 'Reconnect GitHub' });
+      }
+      const client = createGithubClient(active?.token, active ? `user:${active.record.profile.id}` : 'guest');
+      const snapshot = await fetchRepoSnapshot(match[1], match[2], client);
+      const reading = computeReading(snapshot);
+      const heuristic = analyzeRepository(reading);
+
+      if (Object.values(snapshot.collectionStatus || {}).some((entry) => entry.status === 'failed')) {
+        return json(res, 200, { mode: 'heuristic', intelligence: heuristic, evidencePartial: true });
+      }
+      if (process.env.AI_PAID_ENABLED !== 'true') {
+        return json(res, 200, { mode: 'heuristic', intelligence: heuristic, paidDisabled: true });
+      }
+
+      const quota = await checkDistributedAiQuota({
+        env: process.env,
+        userId: active?.record?.profile?.id ?? null,
+        clientIp,
+      });
+      if (!quota.allowed) {
+        return json(res, 200, { mode: 'heuristic', intelligence: heuristic, quotaExceeded: quota.reason });
+      }
+
+      let attemptIndex = 0;
       const intelligence = await aiRouter.analyze({
         snapshot,
         reading,
         heuristic,
         outerSignal: abortController.signal,
+        onProviderAttempt: async () => {
+          attemptIndex += 1;
+          if (attemptIndex === 1) return true; // First attempt covered by admission quota
+          const extra = await checkDistributedAiQuota({
+            env: process.env,
+            userId: active?.record?.profile?.id ?? null,
+            clientIp,
+          });
+          return extra.allowed;
+        },
       });
       return json(res, 200, { mode: intelligence.mode, intelligence });
-    } catch {
-      return json(res, 400, { error: 'Invalid analysis request' });
+    } catch (error) {
+      const status = error?.statusCode || 400;
+      if (status === 401) await invalidate(req, res);
+      return json(res, status, { error: status === 401 ? 'Reconnect GitHub' : error?.message || 'Invalid analysis request' });
+    } finally {
+      res.off?.('close', onResClose);
     }
   }
 
@@ -310,8 +419,8 @@ const server = http.createServer(async (req, res) => {
   }
 
   json(res, 404, { error: 'Not found' });
-});
+}
 
-server.listen(PORT, () => {
-  console.log(`Vigilwick server listening on http://localhost:${PORT}`);
-});
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  http.createServer(handler).listen(PORT, () => console.log(`Vigilwick server listening on http://localhost:${PORT}`));
+}

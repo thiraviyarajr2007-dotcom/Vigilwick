@@ -1,4 +1,5 @@
 import type { RepoSnapshot, Verdict } from '../core/types';
+import { latestCommitRecord } from '../core/metrics';
 
 export function num(value: number): string {
   return value.toLocaleString('en-US');
@@ -58,7 +59,7 @@ export const VERDICT_WORD: Record<Verdict, string> = {
 };
 
 export function lastCommit(s: RepoSnapshot): string {
-  return s.commits[0]?.at ?? s.repo.pushedAt;
+  return latestCommitRecord(s)?.at ?? 'unknown';
 }
 
 export function verdictClass(v: Verdict): string {

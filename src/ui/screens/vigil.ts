@@ -1,4 +1,4 @@
-import { CAUSE_LABEL, clip, witnessLine } from '../../core';
+import { CAUSE_LABEL, clip, latestCommitRecord, witnessLine } from '../../core';
 import type { VigilState } from '../../core';
 import { LINE_MS } from '../../core/vigil';
 import { loadProgress, saveCertificate, saveProgress } from '../../io/storage';
@@ -23,7 +23,7 @@ export function vigil(ctx: Ctx): Screen {
       : ['The record holds nothing this chamber is willing to quote.'];
   const total = lines.length;
   const release = s.releases[0];
-  const last = s.commits[0];
+  const last = latestCommitRecord(s);
 
   const body = html`
     <div class="vigil">

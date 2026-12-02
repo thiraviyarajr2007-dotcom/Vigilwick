@@ -77,10 +77,14 @@ export interface RepoSnapshot {
   readmeExcerpt?: string;
   rootFiles?: string[];
   evidenceFreshness?: string;
+  /** Collection diagnostics for live snapshots; absent in historical held fixtures. */
+  collectionStatus?: Record<string, { complete: boolean; count: number; status: 'ok' | 'failed' | 'truncated' }>;
 }
 
 export interface Metrics {
   daysSincePush: number;
+  /** Null when the captured commit window has no validated timestamp. */
+  daysSinceLastCommit?: number | null;
   commits90d: number;
   contributorsActive: number;
   contributorsTotal: number;

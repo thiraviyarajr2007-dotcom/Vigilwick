@@ -1,4 +1,5 @@
 import { computeReading } from '../../core';
+import { latestCommitRecord } from '../../core/metrics';
 import { HELD, heldFor } from '../../io/fixtures';
 import { certificates, forgetEverything, recentSlugs } from '../../io/storage';
 import { folioLine } from '../components';
@@ -8,7 +9,7 @@ import type { Screen } from '../screen';
 
 const RECORDS = HELD.map((record) => {
   const reading = computeReading(record.snapshot);
-  const last = record.snapshot.commits[0];
+  const last = latestCommitRecord(record.snapshot);
   return {
     slug: record.slug,
     reading,
@@ -37,9 +38,8 @@ export function archive(): Screen {
         <span class="overline">Folio VI · General Mortuary Ledger</span>
         <h1 class="display">The Mortuary Register</h1>
         <p>
-          Every repository submitted to the vigil is catalogued here with its verdict, its vitality and the
-          exact commit the record ended on. The six held readings are snapshots taken from GitHub, not a live
-          status board.
+          These six held readings are historical snapshots taken from GitHub, with captured verdicts,
+          vitality and commit evidence. Recent live inquiries appear separately below when available.
         </p>
       </header>
 

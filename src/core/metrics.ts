@@ -1,6 +1,12 @@
 import { daysBetween } from './dates';
 import type { ContributorRecord, Metrics, RepoSnapshot } from './types';
 
+export function latestCommitRecord(s: RepoSnapshot): RepoSnapshot['commits'][number] | undefined {
+  return s.commits
+    .filter((c) => /^\d{4}-\d{2}-\d{2}$/.test(c.at) && c.at <= s.capturedAt)
+    .sort((a, b) => b.at.localeCompare(a.at))[0];
+}
+
 const DAY = 365;
 
 export function median(xs: readonly number[]): number {
@@ -20,6 +26,7 @@ function topContributors(contributors: readonly ContributorRecord[]): Contributo
 export function metricsFor(s: RepoSnapshot): Metrics {
   const cap = s.capturedAt;
   const daysSincePush = daysBetween(s.repo.pushedAt, cap);
+  const latestCommitAt = latestCommitRecord(s)?.at;
   const commits90d = s.commits.filter((c) => daysBetween(c.at, cap) < 90).length;
 
   const contributorsActive = s.contributors.filter(
@@ -41,6 +48,7 @@ export function metricsFor(s: RepoSnapshot): Metrics {
 
   return {
     daysSincePush,
+    daysSinceLastCommit: latestCommitAt ? daysBetween(latestCommitAt, cap) : null,
     commits90d,
     contributorsActive,
     contributorsTotal: s.contributors.length,

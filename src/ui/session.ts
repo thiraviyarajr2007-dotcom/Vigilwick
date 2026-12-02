@@ -1,4 +1,4 @@
-import { computeReading, type RepositoryIntelligence } from '../core';
+import { analyzeRepository, computeReading, type RepositoryIntelligence } from '../core';
 import type { Reading } from '../core/types';
 import { resolveIntelligence } from '../io/ai';
 import { heldFor, slugOf } from '../io/fixtures';
@@ -30,7 +30,8 @@ export async function open(rawSlug: string): Promise<Opened> {
   const held = heldFor(input);
   if (held) {
     const reading = computeReading(held);
-    const intelligence = await resolveIntelligence(held, reading);
+    // Historical held evidence must not be silently replaced with a fresh server fetch.
+    const intelligence = analyzeRepository(reading);
     const opened: Opened = { slug: slugOf(held), reading, intelligence, source: 'held' };
     cache.set(key, opened);
     cache.set(opened.slug.toLowerCase(), opened);

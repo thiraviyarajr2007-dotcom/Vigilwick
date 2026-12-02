@@ -154,16 +154,24 @@ export async function fetchSnapshot(owner: string, name: string): Promise<Readin
         signal: controller.signal,
       }).finally(() => clearTimeout(timer));
 
-      if (proxyRes.ok) {
+      const isJson = proxyRes.headers.get('content-type')?.includes('application/json') ?? false;
+      if (proxyRes.ok && isJson) {
         const data = (await proxyRes.json()) as { snapshot: RepoSnapshot; source: 'github' };
-        if (data?.snapshot) return data;
-      } else if (proxyRes.status === 404) {
-        throw new NotFoundError();
-      } else if (proxyRes.status === 429) {
-        throw new RateLimitError();
+        if (data?.snapshot?.repo?.owner && data.snapshot.repo.name) return data;
+      } else if (isJson) {
+        const body = (await proxyRes.json().catch(() => null)) as { error?: string } | null;
+        // A platform HTML 404 is not proof that GitHub could not find the repository.
+        if (proxyRes.status === 404 && body?.error === 'Repository not found') throw new NotFoundError();
+        if (proxyRes.status === 429 && body?.error?.toLowerCase().includes('github')) throw new RateLimitError();
+        if (proxyRes.status === 401) {
+          throw new NetworkError('GitHub connection expired. Connect again or sign out to continue as a guest.');
+        }
+        if (proxyRes.status === 403) {
+          throw new NetworkError('GitHub refused this request. Try again later.');
+        }
       }
     } catch (err) {
-      if (err instanceof NotFoundError || err instanceof RateLimitError) throw err;
+      if (err instanceof NotFoundError || err instanceof RateLimitError || err instanceof NetworkError) throw err;
       // Proxy unavailable (e.g. static Vite preview); fall through to direct GitHub REST API
     }
   }

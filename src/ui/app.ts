@@ -35,6 +35,7 @@ function failure(message: string): Markup {
       <span class="overline">The record could not be opened</span>
       <h1 class="display">Nothing answered.</h1>
       <p class="note">${message}</p>
+      <button class="btn" type="button" id="retry-reading">Retry reading</button>
       <a class="btn" href="#/">Return to the threshold</a>
     </div>
   `;
@@ -117,6 +118,7 @@ export function boot(element: HTMLElement): void {
       } catch (error) {
         if (token !== renderToken) return;
         paint(failure(messageFor(error)), current(), { name: 'threshold', slug: null });
+        root?.querySelector('#retry-reading')?.addEventListener('click', () => { void render(true); });
         document.title = 'The record could not be opened · Vigilwick';
         return;
       }

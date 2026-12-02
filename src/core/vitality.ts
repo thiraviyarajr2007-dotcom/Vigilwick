@@ -16,7 +16,7 @@ export function vitalityBreakdown(m: Metrics): VitalityFactor[] {
   return [
     {
       key: 'push',
-      label: 'Commit recency',
+      label: 'Repository push recency',
       penalty: Math.min(40, Math.floor(m.daysSincePush / 18)),
       maxPenalty: 40,
       detail: `${m.daysSincePush}d since last push`,

@@ -24,7 +24,7 @@ Vigilwick works 100% offline for its 6 held exemplars and works against the publ
 
 1. **OpenAI** (`OPENAI_API_KEY`, default `gpt-4o-mini`) — Primary provider (`response_format: json_schema`, `strict: true`).
 2. **xAI Grok** (`XAI_API_KEY`, default `grok-3-mini`) — Secondary provider; automatically skipped until `XAI_API_KEY` is configured (no code change required).
-3. **Google Gemini** (`GEMINI_API_KEY`, default `gemini-2.5-flash`) — Fallback provider (`responseMimeType: application/json`, `responseSchema`).
+3. **Google Gemini** (`GEMINI_API_KEY`, default `gemini-3.5-flash-lite`) — Fallback provider (`responseMimeType: application/json`, `responseSchema`).
 4. **Deterministic Intelligence** — Final offline safety net (`src/core/intelligence.ts`).
 
 Copy `.env.example` to `.env` locally (never commit `.env`):

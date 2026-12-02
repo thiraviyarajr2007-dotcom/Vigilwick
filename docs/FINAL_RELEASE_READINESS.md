@@ -1,0 +1,21 @@
+# Vigilwick — Final Release Readiness
+
+- **Verdict**: **READY FOR AUTHORIZED DEPLOYMENT**
+- **Blocking Bug Fixed**:
+  - `server/index.mjs` (`POST /api/analyze`): Switched from `req.on('close')` (which in modern Node.js fires upon normal request-body completion while `!res.writableEnded`) to `res.on('close', ...)` checking `!res.writableFinished`, with `res.off('close', ...)` cleanup.
+  - `server/ai/router.mjs`: Added `waiters` reference counting on `analysisCache.inflight` so a single disconnected client aborts only its own wait without cancelling a shared in-flight AI request for other clients.
+  - `src/ui/theme.css`: Fixed `360px` horizontal overflow on `#/read/mislav/hub` (`min-width: 0` on `.folio-body > *`, responsive `.verdict` clamp, `flex-wrap: wrap` on `.matches`, `overflow-x: clip` on `.reading-wrap`).
+- **Local & Live-GitHub Verification**:
+  - `npm test`: **11 files, 108/108 tests passed** (includes `server/__tests__/http-analyze.test.ts` real Node HTTP server test, `quota.test.ts` atomic Lua `EVAL` + TTL + global exhaustion + per-attempt accounting, `failover.test.ts`, `auth.test.ts`).
+  - `npm run build`: TypeScript, Rolldown (`server/core-bundle.mjs` 42.17 kB), and Vite (`dist/`) passed.
+  - `npm run test:e2e`: **18 Playwright E2E checks passed** with **0 console/page errors** — including real Certificate PDF output (`202,073 bytes`, `%PDF-`), genuine keyboard `Tab` focus, `850ms` flame `#hold` press-and-keep, `#retry-reading`, 3-file ZIP, live GitHub browser journeys (`vitejs/vite`, `angular/angular.js`, `octocat/Hello-World`, nonexistent 404), and **5-viewport × 6-screen (`30` combinations) zero horizontal overflow**.
+  - `npm audit`: **0 vulnerabilities**; `git diff --check`: **Passed**; secret scan: `NO_SECRETS_FOUND`.
+- **AI Provider Status**:
+  - OpenAI (`gpt-4o-mini`): Live `npm run smoke` failed (`BILLING_ERROR` / `429 credit_balance_exhausted`).
+  - xAI Grok (`grok-3-mini`): Configured locally; live `npm run smoke` returned `AUTH_ERROR` (HTTP `403`, unverified live).
+  - Google Gemini (`gemini-3.5-flash-lite`): **Live `npm run smoke` PASSED** (`schema=2026-12-01.v3`, `recs=3`).
+  - Deterministic fallback: Verified locally and in E2E (`AI_PAID_ENABLED=false`).
+- **External / Unavailable Gates**:
+  - `lighthouse` CLI not installed (`LIGHTHOUSE_NOT_INSTALLED`).
+  - External screen-reader software not run.
+  - Live production OAuth, live Upstash Redis, and Vercel `/api/*` routing pending authorized deployment.

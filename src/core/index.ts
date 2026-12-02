@@ -24,7 +24,7 @@ export function computeReading(s: RepoSnapshot): Reading {
 
 export * from './types';
 export { daysBetween, toDay } from './dates';
-export { metricsFor, median } from './metrics';
+export { metricsFor, median, latestCommitRecord } from './metrics';
 export { verdictFor, SEVERITY, VERDICT_DAYS } from './verdict';
 export { causeFor, CAUSE_LABEL } from './cause';
 export { vitalityFor } from './vitality';

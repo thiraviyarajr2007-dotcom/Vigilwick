@@ -1,4 +1,4 @@
-import { CAUSE_LABEL } from '../../core';
+import { CAUSE_LABEL, latestCommitRecord } from '../../core';
 import { vitalityBreakdown } from '../../core/vitality';
 import type { Reading } from '../../core/types';
 import { num, days, isoDate, lastCommit, recordNo, verdictClass, VERDICT_WORD } from '../format';
@@ -53,7 +53,7 @@ function buildTimeline(r: Reading): TimelineEvent[] {
     });
   }
 
-  const latestCommit = s.commits[0];
+  const latestCommit = latestCommitRecord(s);
   if (latestCommit) {
     events.push({
       date: isoDate(latestCommit.at),
@@ -88,6 +88,11 @@ export function reading(opened: Opened): Screen {
   const slug = opened.slug;
   const last = lastCommit(s);
   const release = s.releases[0];
+  const observed = (key: string, value: number): string => {
+    const entry = s.collectionStatus?.[key];
+    if (entry?.status === 'failed') return 'unknown';
+    return entry?.status === 'truncated' ? `${num(value)} (sample)` : num(value);
+  };
   const breakdown = vitalityBreakdown(r.metrics);
   const timeline = buildTimeline(r);
   const intel = opened.intelligence;
@@ -147,6 +152,10 @@ export function reading(opened: Opened): Screen {
                 : ''}
 
               <div class="vitality-breakdown" aria-label="Vitality score methodology">
+                ${s.collectionStatus && Object.values(s.collectionStatus).some((entry) => entry.status !== 'ok')
+                  ? html`<p class="heuristic-note">Partial GitHub sample: collection limits or unavailable endpoints
+                      affect some counts. Treat this vitality score as provisional; missing data is not zero.</p>`
+                  : ''}
                 <div class="vitality-breakdown-head">
                   <span>Vitality score breakdown (heuristic)</span>
                   <span>100 − penalties = ${num(r.vitality)}/100</span>
@@ -187,32 +196,32 @@ export function reading(opened: Opened): Screen {
               <dl class="metrics">
                 <div class="row">
                   <dt>Days since last commit</dt>
-                  <dd>${days(r.metrics.daysSincePush)}</dd>
+                  <dd>${s.collectionStatus?.commits?.status === 'failed' || r.metrics.daysSinceLastCommit == null ? 'unknown' : days(r.metrics.daysSinceLastCommit)}</dd>
                 </div>
                 <div class="row">
                   <dt>Commits / 90d</dt>
-                  <dd>${num(r.metrics.commits90d)}</dd>
+                  <dd>${observed('commits', r.metrics.commits90d)} <small>captured window</small></dd>
                 </div>
                 <div class="row">
                   <dt>Contributors active / total</dt>
-                  <dd>${num(r.metrics.contributorsActive)} <small>/ ${num(r.metrics.contributorsTotal)}</small></dd>
+                  <dd>${observed('contributors', r.metrics.contributorsActive)} <small>/ ${observed('contributors', r.metrics.contributorsTotal)}</small></dd>
                 </div>
                 <div class="row">
                   <dt>Open issues</dt>
-                  <dd>${num(r.metrics.openIssues)}</dd>
+                  <dd>${observed('issues', r.metrics.openIssues)}</dd>
                 </div>
                 <div class="row">
                   <dt>Median age of open issues</dt>
-                  <dd>${days(r.metrics.medianOpenIssueAgeDays)}</dd>
+                  <dd>${s.collectionStatus?.issues?.status === 'failed' ? 'unknown' : days(r.metrics.medianOpenIssueAgeDays)}</dd>
                 </div>
                 <div class="row">
                   <dt>Open PRs older than 180d</dt>
-                  <dd>${num(r.metrics.staleOpenPrs)}</dd>
+                  <dd>${observed('pulls', r.metrics.staleOpenPrs)}</dd>
                 </div>
                 <div class="row">
                   <dt>Days since last release</dt>
                   <dd>
-                    ${days(r.metrics.daysSinceRelease)}
+                    ${s.collectionStatus?.releases?.status === 'failed' ? 'unknown' : days(r.metrics.daysSinceRelease)}
                     <small>${release ? release.tag : 'no release recorded'}</small>
                   </dd>
                 </div>

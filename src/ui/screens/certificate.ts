@@ -137,7 +137,7 @@ export function certificate(opened: Opened, cert: StoredCertificate | null): Scr
           <div class="cert-actions">
             <button class="btn" type="button" id="print">Print / save as PDF</button>
             <button class="btn" type="button" id="copy">Copy the reading</button>
-            <button class="btn" type="button" id="share">Copy report link</button>
+            <button class="btn" type="button" id="share">Copy reading link</button>
             <button class="btn" type="button" id="kit">Download the revival kit (ZIP) ↓</button>
             <a class="btn" href="#/">Start another investigation</a>
           </div>
@@ -195,7 +195,7 @@ export function certificate(opened: Opened, cert: StoredCertificate | null): Scr
       const share = root.querySelector<HTMLButtonElement>('#share');
       share?.addEventListener('click', () => {
         const shareUrl = `${window.location.origin}${window.location.pathname}#/read/${slug}`;
-        copyText(shareUrl, 'Report link copied to clipboard');
+        copyText(shareUrl, 'Reading link copied to clipboard');
       });
 
       const kitBtn = root.querySelector<HTMLButtonElement>('#kit');

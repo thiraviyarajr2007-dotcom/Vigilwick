@@ -8,7 +8,7 @@
     "dev": "vite",
     "server": "node server/index.mjs",
     "smoke": "node server/smoke-test.mjs",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && rolldown src/core/index.ts --format es --platform node --file server/core-bundle.mjs && vite build",
     "preview": "vite preview --port 4173",
     "test": "vitest run",
     "test:watch": "vitest",

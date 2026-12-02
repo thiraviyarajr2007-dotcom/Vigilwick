@@ -1,4 +1,5 @@
 import type { Quote, RepoSnapshot } from './types';
+import { latestCommitRecord } from './metrics';
 
 export function normalize(s: string): string {
   return s.replace(/\s+/g, ' ').trim();
@@ -46,7 +47,7 @@ export function testimonyFor(s: RepoSnapshot): Quote[] {
     });
   }
 
-  const last = s.commits[0];
+  const last = latestCommitRecord(s);
   if (last) {
     usedShas.add(last.sha);
     out.push({
