@@ -56,6 +56,7 @@ const validAi = {
 function stubGithubAndRedis({
   onRedisEval,
   redisThrows = false,
+  onGroq,
   onOpenAi,
   onGrok,
   onGemini,
@@ -63,6 +64,7 @@ function stubGithubAndRedis({
 }: {
   onRedisEval?: () => unknown;
   redisThrows?: boolean;
+  onGroq?: (init?: RequestInit) => Promise<Response> | Response;
   onOpenAi?: (init?: RequestInit) => Promise<Response> | Response;
   onGrok?: (init?: RequestInit) => Promise<Response> | Response;
   onGemini?: (init?: RequestInit) => Promise<Response> | Response;
@@ -75,6 +77,10 @@ function stubGithubAndRedis({
       const body = JSON.parse(String(init?.body || '[]'));
       if (body[0] === 'EVAL') return Response.json({ result: onRedisEval ? onRedisEval() : [1, 'ok', 1, 1] });
       return Response.json({ result: 1 });
+    }
+    if (url.includes('api.groq.com')) {
+      if (onGroq) return onGroq(init);
+      return new Response('unexpected groq', { status: 500 });
     }
     if (url.includes('api.openai.com')) {
       if (onOpenAi) return onOpenAi(init);
@@ -122,9 +128,48 @@ describe('Real HTTP /api/analyze E2E provider, quota & concurrency scenarios', (
     delete process.env.AI_PAID_ENABLED;
     delete process.env.UPSTASH_REDIS_REST_URL;
     delete process.env.UPSTASH_REDIS_REST_TOKEN;
+    delete process.env.GROQ_API_KEY;
     delete process.env.OPENAI_API_KEY;
     delete process.env.XAI_API_KEY;
     delete process.env.GEMINI_API_KEY;
+  });
+
+  it('uses Groq Cloud as primary over HTTP /api/analyze with real provenance', async () => {
+    process.env.AI_PAID_ENABLED = 'true';
+    process.env.UPSTASH_REDIS_REST_URL = 'https://redis.example';
+    process.env.UPSTASH_REDIS_REST_TOKEN = 'tok';
+    process.env.GROQ_API_KEY = 'gsk-test';
+    process.env.OPENAI_API_KEY = 'sk-oai-test';
+
+    vi.stubGlobal(
+      'fetch',
+      stubGithubAndRedis({
+        realFetch,
+        onGroq: () =>
+          Response.json({
+            choices: [{ message: { content: JSON.stringify(validAi) } }],
+            usage: { prompt_tokens: 100, completion_tokens: 50, total_tokens: 150 },
+          }),
+      }),
+    );
+
+    const server = http.createServer(handler);
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const port = (server.address() as { port: number }).port;
+    try {
+      const res = await realFetch(`http://127.0.0.1:${port}/api/analyze`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ slug: 'octocat/Ai-E2E-Repo' }),
+      });
+      const json = (await res.json()) as { mode: string; intelligence: { provenance: { provider: string; model: string } } };
+      expect(res.status).toBe(200);
+      expect(json.mode).toBe('ai');
+      expect(json.intelligence.provenance.provider).toBe('groq');
+      expect(json.intelligence.provenance.model).toBe('openai/gpt-oss-120b');
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
   });
 
   it('fails over from OpenAI billing 429 and Grok auth 403 to Gemini with real provenance', async () => {

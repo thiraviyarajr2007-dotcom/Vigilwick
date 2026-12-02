@@ -15,7 +15,7 @@
 | Area | Status | Scope & Evidence |
 | --- | --- | --- |
 | Build & TypeScript | Passed | `npm run build` (`tsc --noEmit`, `rolldown`, `vite build`) — 0 errors |
-| Automated Unit & Integration Suite | Passed | `npm test` — 13 files, 116/116 tests passed |
+| Automated Unit & Integration Suite | Passed | `npm test` — 14 files, 123/123 tests passed (includes Groq Cloud primary + 4-provider failover) |
 | Atomic Redis Quota (Live Upstash) | Passed | `server/__tests__/redis-live-integration.mjs` — Lua `EVAL`, concurrent admission, actor/global exhaustion, TTLs, cleanup |
 | AI Router & HTTP `/api/analyze` E2E | Passed | `server/ai/__tests__/failover.test.ts`, `server/__tests__/http-analyze.test.ts` (promise-latch deterministic), `server/__tests__/ai-e2e.test.ts` |
 | Evidence Accuracy | Passed | `src/core/__tests__/evidence-semantics.test.ts` (6 tests), `reading.test.ts` — `collectionStatus`-aware `assessCoverage`, `vitalityBreakdown`, `planFor`, `reading.ts` |

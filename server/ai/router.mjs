@@ -2,6 +2,7 @@ import { AnalysisCache } from './cache.mjs';
 import { ProviderError } from './errors.mjs';
 import { createGeminiProvider } from './providers/gemini.mjs';
 import { createGrokProvider } from './providers/grok.mjs';
+import { createGroqProvider } from './providers/groq.mjs';
 import { createOpenAiProvider } from './providers/openai.mjs';
 import {
   buildEvidencePrompt,
@@ -10,7 +11,7 @@ import {
   validateAndMergeAnalysis,
 } from './schema.mjs';
 
-export const PROVIDER_PRIORITY = ['openai', 'grok', 'gemini'];
+export const PROVIDER_PRIORITY = ['groq', 'openai', 'grok', 'gemini'];
 
 function sleep(ms, signal) {
   return new Promise((resolve, reject) => {
@@ -36,8 +37,9 @@ export function createAiRouter({ env = process.env, fetchImpl = null, cache } = 
   const analysisCache = cache ?? new AnalysisCache({ aiTtlMs: cacheTtlMs, fallbackTtlMs: 60_000 });
   const circuit = new Map(); // providerName -> { failures: number, openUntil: number }
 
-  // Fixed priority order: 1. OpenAI -> 2. xAI Grok -> 3. Google Gemini
+  // Fixed priority order: 1. Groq Cloud -> 2. OpenAI -> 3. xAI Grok -> 4. Google Gemini
   const providers = [
+    createGroqProvider(env, fetchImpl),
     createOpenAiProvider(env, fetchImpl),
     createGrokProvider(env, fetchImpl),
     createGeminiProvider(env, fetchImpl),

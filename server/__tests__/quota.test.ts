@@ -207,6 +207,7 @@ describe('Server /api/analyze & /api/github security contracts', () => {
     process.env.UPSTASH_REDIS_REST_TOKEN = 'tok';
     process.env.OPENAI_API_KEY = 'sk-test';
     process.env.GEMINI_API_KEY = 'gem-test';
+    delete process.env.GROQ_API_KEY;
     delete process.env.XAI_API_KEY;
 
     let openAiCalls = 0;

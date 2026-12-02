@@ -43,7 +43,7 @@ npm run smoke    # Local-only live connectivity smoke test (never prints keys)
 | `src/core/` | Pure deterministic domain logic (zero DOM/network): metrics, 5-factor vitality breakdown, verdicts, cause inference, verbatim testimony selection, vigil state machine, evidence-grounded intelligence (`intelligence.ts`), and 3-file Revival Kit (`kit.ts`). |
 | `src/io/` | GitHub REST client (`github.ts`, proxy-first with direct public fallback), `/api/analyze` client (`ai.ts`), `localStorage`/`sessionStorage` persistence (`storage.ts`), offline fixtures (`fixtures.ts`), and deterministic ZIP builder (`zip.ts`). |
 | `src/ui/` | Six-act archival ledger UI, critically damped spring & pointer-capture hold physics (`spring.ts`, `hold.ts`), accessibility & reduced-motion/transparency/contrast support (`theme.css`). |
-| `server/ai/` | Modular provider adapters (`providers/openai.mjs`, `providers/grok.mjs`, `providers/gemini.mjs`), failover `router.mjs` (circuit breaker, bounded retries, `Retry-After`, overall deadline), `schema.mjs` (JSON schema & URL/file citation guard), `cache.mjs` (bounded LRU + dedupe), and `errors.mjs`. |
+| `server/ai/` | Modular provider adapters (`providers/groq.mjs`, `providers/openai.mjs`, `providers/grok.mjs`, `providers/gemini.mjs`), failover `router.mjs` (priority `groq -> openai -> grok -> gemini`, circuit breaker, bounded retries, `Retry-After`, overall deadline), `schema.mjs` (JSON schema & URL/file citation guard), `cache.mjs` (bounded LRU + dedupe), and `errors.mjs`. |
 | `server/index.mjs` | Zero-dependency Node HTTP server providing `/api/health`, `/api/github`, `/api/analyze`, rate limiting, and `dist/` static serving. |
 
 ---
@@ -60,7 +60,7 @@ npm run smoke    # Local-only live connectivity smoke test (never prints keys)
 
 ## Testing & Hackathon Demo Workflow
 
-- **Automated Tests**: `npm test` runs **114 tests across 13 suites** (unit, property-based `fast-check`, evidence-semantics, AI failover/E2E, HTTP cancellation, and atomic Redis quota tests).
+- **Automated Tests**: `npm test` runs **123 tests across 14 suites** (unit, property-based `fast-check`, evidence-semantics, Groq Cloud primary & 4-provider failover/E2E, HTTP cancellation, and atomic Redis quota tests).
 - **Browser E2E**: `npm run build` then `npm run test:e2e` runs Playwright across 5 viewports (`1440x900`, `1280x800`, `768x1024`, `390x844`, `360x800`), Threshold validation, guest-after-logout, Reading/outage fallback, Testimony keyboard nav, Vigil pause/resume & real `TouchEvent` long-press, Certificate PDF, Revival Kit ZIP, and share-link restoration.
 - **GitHub OAuth & Redis Sessions**: Authorization Code + S256 PKCE flow (`/api/auth/github`, `/api/auth/github/callback`) with encrypted Upstash Redis sessions (`SESSION_SECRET`, `TOKEN_ENCRYPTION_KEY`) and CSRF-guarded logout/disconnect (`X-Vigilwick-Action: 1`).
 - **Distributed AI Quotas**: Atomic dual-key Redis Lua `EVAL` (`server/ai/quota.mjs`) enforcing `AI_QUOTA_USER_HOURLY=10`, `AI_QUOTA_GUEST_HOURLY=3`, and `AI_QUOTA_GLOBAL_DAILY=200` with fail-closed deterministic fallback when `AI_PAID_ENABLED=false` or Redis is unavailable.

@@ -63,6 +63,7 @@ describe('Real Node HTTP /api/analyze lifecycle & cancellation', () => {
     delete process.env.AI_PAID_ENABLED;
     delete process.env.UPSTASH_REDIS_REST_URL;
     delete process.env.UPSTASH_REDIS_REST_TOKEN;
+    delete process.env.GROQ_API_KEY;
     delete process.env.OPENAI_API_KEY;
     delete process.env.XAI_API_KEY;
     delete process.env.GEMINI_API_KEY;
@@ -73,6 +74,7 @@ describe('Real Node HTTP /api/analyze lifecycle & cancellation', () => {
     process.env.UPSTASH_REDIS_REST_URL = 'https://redis.example';
     process.env.UPSTASH_REDIS_REST_TOKEN = 'tok';
     process.env.GEMINI_API_KEY = 'gem-test';
+    delete process.env.GROQ_API_KEY;
     delete process.env.OPENAI_API_KEY;
     delete process.env.XAI_API_KEY;
 

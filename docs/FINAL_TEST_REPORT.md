@@ -2,8 +2,9 @@
 
 ## 1. Automated Unit & Integration Tests (`npm test` / Vitest)
 
-- **Result:** **13 test files passed, 116/116 tests passed** (mocked/local deterministic tests).
+- **Result:** **14 test files passed, 123/123 tests passed** (mocked/local deterministic tests).
 - Key suites:
+  - `server/ai/__tests__/groq.test.ts` (6 tests): Groq Cloud primary priority (`groq -> openai -> grok -> gemini`), primary success, unconfigured skip, 401/403/429/network/timeout/schema/citation failover, 4-provider cascade, safety refusal non-bypass, shared in-flight, cancellation, and no `GROQ_API_KEY` in `dist/`.
   - `server/__tests__/quota.test.ts` (8 tests): Atomic dual-key Lua `EVAL` (`ATOMIC_DUAL_QUOTA_LUA`), `BUG-001` regression (actor-rejected requests do not increment global quota), global exhaustion, TTLs (`3600s` / `86400s`), fail-closed fallback.
   - `server/__tests__/ai-e2e.test.ts` (2 tests): Real Node HTTP `/api/analyze` failover from OpenAI `429 credit_balance_exhausted` and Grok `403` to Gemini, plus Redis quota rejection and Redis unavailability returning deterministic heuristic with 0 provider calls.
   - `server/__tests__/http-analyze.test.ts` (1 test): Real HTTP POST lifecycle, normal body completion not aborting AI generation, single-client disconnect not cancelling shared in-flight work.

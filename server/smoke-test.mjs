@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createGroqProvider } from './ai/providers/groq.mjs';
 import { createOpenAiProvider } from './ai/providers/openai.mjs';
 import { createGrokProvider } from './ai/providers/grok.mjs';
 import { createGeminiProvider } from './ai/providers/gemini.mjs';
@@ -89,11 +90,13 @@ const sampleHeuristic = {
   contributions: [],
 };
 
+const onlyArg = process.argv.find((a) => a.startsWith('--provider='))?.split('=')[1] ?? null;
 const providers = [
+  createGroqProvider(process.env),
   createOpenAiProvider(process.env),
   createGrokProvider(process.env),
   createGeminiProvider(process.env),
-];
+].filter((p) => !onlyArg || p.name === onlyArg);
 
 console.log('Vigilwick Provider Smoke Test (never prints credentials)');
 const prompt = buildEvidencePrompt(sampleSnapshot, sampleReading, sampleHeuristic);
